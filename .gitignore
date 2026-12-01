@@ -1,0 +1,24 @@
+# dependencies and build output
+node_modules/
+dist/
+*.tsbuildinfo
+
+# test output
+test-results/
+playwright-report/
+blob-report/
+coverage/
+
+# editors and systems
+.DS_Store
+.vscode/*
+!.vscode/extensions.json
+.idea/
+*.log
+.env
+.env.*
+!.env.example
+
+# Python tooling (tools/drawio_to_svg.py)
+__pycache__/
+*.pyc

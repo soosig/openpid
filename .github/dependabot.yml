@@ -1,0 +1,15 @@
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      react:
+        patterns: ["react", "react-dom", "react-router", "@types/react*"]
+      tooling:
+        patterns: ["vite", "@vitejs/*", "vitest", "typescript", "oxlint", "@playwright/test", "happy-dom", "@types/node"]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
