@@ -51,8 +51,8 @@ add('Control valves and actuators', 'ctrlvalve', 'common', [
  ['v_globe_pilot','Self-operated regulator (sensing line)','Self-acting: no external power. Tag with C as succeeding letter (e.g. PCV).', PV, {letters:'PCV'}],
  ['pcv','Pressure control valve, self-acting (upstream sensing)','Course symbol.', [['W',13,40],['E',51,40]], {letters:'PCV'}],
  ['prv','Pressure-reducing regulator (spring and diaphragm)','Course symbol: reduces downstream pressure.', [['W',13,40],['E',51,40]], {letters:'PCV'}],
- ['eq_cv','Control valve (Equinor symbol)','Diaphragm actuator control valve.', [['W',5,31.75],['E',43,31.75]], {letters:'FV', cls:'equinor'}],
- ['esdv','Emergency shutdown valve (actuated on/off)','Driven by the safety system.', [['W',5,40],['E',43,40]], {letters:'ESDV', cls:'illus'}],
+ ['eq_cv','Control valve (Equinor symbol)','Diaphragm actuator control valve.', [['W',5,31.75],['E',43,31.75],['A',24,6.75]], {letters:'FV', cls:'equinor'}],
+ ['esdv','Emergency shutdown valve (actuated on/off)','Driven by the safety system.', [['W',5,40],['E',43,40],['A',24,4]], {letters:'ESDV', cls:'illus'}],
  ['v_ball_piston_fFO','Blowdown valve (on/off, fail open)','Opens to depressure to flare.', PV, {letters:'BDV', cls:'illus'}],
  ['v_ball_piston_fFC','Shutdown / on-off valve (fail closed)','Automated on/off ball valve.', PV, {letters:'SDV', cls:'illus'}],
 ]);
@@ -62,7 +62,7 @@ add('Pressure relief and safety', 'relief', 'common', [
  ['r_bellows','Balanced bellows relief valve','Bellows mark is illustrative.', [['S',24,46],['E',40,31]], {letters:'PSV'}],
  ['r_pilot','Pilot-operated relief valve','Pilot shown as a small box.', [['S',24,46],['E',40,31]], {letters:'PSV'}],
  ['r_tsv','Thermal relief valve','Protects blocked-in liquid.', [['S',24,46],['E',40,31]], {letters:'TSV'}],
- ['r_vac','Vacuum relief valve','Opens inward to protect against vacuum.', [['S',24,4]], {letters:'PSV'}],
+ ['r_vac','Vacuum relief valve','Opens inward to protect against vacuum.', [['N',24,4]], {letters:'PSV'}],
  ['r_pv','Pressure-vacuum (breather) valve','Tank breather.', [['S',24,46]], {letters:'PVSV', cls:'illus'}],
  ['r_rd','Rupture disc (inline)','Non-reclosing device.', P24, {letters:'PSE'}],
  ['r_rdangle','Rupture disc on a relief branch','Non-reclosing device.', [['S',24,46],['E',44,12]], {letters:'PSE'}],
@@ -99,6 +99,10 @@ Object.entries(DRAWIO_STENCILS || {}).forEach(([k, s]) => {
   const role = dioRole(k, s), e = EQBY[k], fam = e && A.data.eqFamilies[e.fam], v = VALT[k];
   C.push({key:k, name:(e ? e.name : v ? v.name : s.name) + ' (draw.io)', cat:fam ? 'Equipment: ' + fam.label : dioFileCat[s.cat] || s.cat, role, cls:'drawio', desc:e ? e.desc : 'draw.io P&ID stencil converted to SVG; ports come from the stencil\'s connection points.', ports:'stencil', prefix:role === 'equipment' ? ((fam && /^[A-Z]+$/.test(fam.prefix.split(/[ /,]/)[0])) ? fam.prefix.split(/[ /,]/)[0] : 'X') : undefined, letters:role === 'relief' ? 'PSV' : role === 'ctrlvalve' ? 'FV' : role === 'primary' ? 'FE' : undefined});
 });
+/* a few stencil connection points sit inside the drawing: put them in the middle of the pump suction opening, or on the
+   outline of the gear pump's top cap, so a pipe meets the symbol where it should */
+const DIO_PORT_FIX = {dio_pumps_centrifugal_pump_1:{W:[0, 30]}, dio_compressors_centrifugal_compressor:{W:[0, 30]}, dio_pumps_centrifugal_pump_3:{E:[70, 30]}, dio_pumps_screw_pump:{W:[0, 29.97]}, dio_pumps_gear_pump:{NW:[12.3, 4.14], NE:[44.7, 4.14]}};
+C.forEach(c => { if (DIO_PORT_FIX[c.key]) c.portFix = DIO_PORT_FIX[c.key]; });
 /* ---------- primary elements ---------- */
 add('Primary elements', 'primary', 'common', [
  ['x_orifice','Orifice plate assembly','Pair with an FE / FT tag.', P24, {letters:'FE'}], ['pe_venturi','Venturi tube','', P24, {letters:'FE'}], ['pe_nozzle','Flow nozzle','', P24, {letters:'FE'}],

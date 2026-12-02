@@ -33,7 +33,9 @@ Free drafting tools that understand P&ID conventions are rare. OpenPID brings th
 
 ### Tools
 - **Drafting studio**:
-  - Symbols connect through real ports, and lines stay attached when equipment moves.
+  - Symbols connect through real ports. Lines drawn from port to port route themselves at right angles, leave and enter each connection in line, keep clear of the symbols they join, and re-route when equipment moves, turns or is mirrored.
+  - Drop a valve or fitting on a pipe to put it in the line; delete it and the pipe joins up again. Control valves take a controller's signal on top of the actuator.
+  - Tags and line numbers place themselves clear of lines and symbols.
   - Tags and line numbers are validated.
   - Equipment, line, instrument and valve registers build themselves.
   - Rule checks flag untagged items, open line ends and spec mismatches.
@@ -89,6 +91,7 @@ A structured learning path for engineers new to P&IDs: eight modules, a guided w
   - Valve symbols are generated from body × actuator × fail position × annotation.
 - **Drafting studio.**
   - A document model of symbols, ports and attached line ends, with undo history, rule checks and registers.
+  - Every connection has an outward direction. An orthogonal router scores L, Z and U-shaped candidates by length, bends and the symbols they would cross, and keeps branch connections (tees) where they are when a line re-routes.
   - Every export format is written directly in the browser.
   - The DXF R12 output was checked with the `ezdxf` library.
 - **Privacy by construction.** Typefaces (IBM Plex, via Fontsource) and libraries are bundled, so pages make no requests to third parties. PDF.js and the text-recognition files load only when they are needed.
@@ -130,12 +133,13 @@ npm run identify:shapes   # after adding or changing symbols: rebuild the identi
 
 ## Tests
 
-**382 automated checks** run on every push:
+**393 automated checks** run on every push:
 
-- **316 Playwright tests** drive Chromium through the built site:
+- **327 Playwright tests** drive Chromium through the built site:
   - the drawing explorer, walkthrough, drills, simulator and the full learning path
   - the drafting studio and every export format
   - pipe and signal connections on the home, practice and studio sample drawings (no line stops short of its equipment)
+  - drafting like a user: routing in and out of connections, snapping, moving, turning and mirroring, valves dropped into pipes and deleted again, tees through re-routes, signals to actuators, label placement, and the connection points of every palette symbol in every orientation
   - the symbol identifier: examples, uploads, PDF pages, box selection, tag reading, up-to-date reference shapes, and accuracy guards on distorted renders and crops of the sample drawing
   - the libraries, piping reference, legend and field guide
   - navigation, menus, search and its hand-offs to the decoders

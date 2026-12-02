@@ -74,24 +74,32 @@ S.box = it => {                                       // unrotated box (w, h) in
   const [, , vw, vh] = isInst(it) ? [0, 0, 48, 48] : vbOf(it.key), k = kOf(it) * (it.s || 1);
   return {w:vw * k, h:vh * k};
 };
+/* top of each powered actuator drawn by the valve generator: a controller's signal attaches there (port A) */
+const ACT_TOP = {diaph:9, piston:6, spring:4, dbl:6, mov:6, hyd:6, eh:6, sol:6};
 S.ports = it => {
   if (isInst(it)) return [['N', 24, 6], ['S', 24, 42], ['W', 6, 24], ['E', 42, 24]].map(p => ({n:p[0], px:p[1], py:p[2]}));
   if (it.key === 'a_text' || it.key === 'a_cloud') return [];
   const c = CAT[it.key], sym = SYM[it.key] || SYMGEN(it.key), [vx, vy, vw, vh] = vbOf(it.key);
-  if (c && c.ports === 'stencil' && sym?.ports) return sym.ports.filter(p => p[0] !== 'center').map(p => ({n:p[0] || '·', px:p[1] * (vw - 4), py:p[2] * (vh - 4)}));
-  if (c && Array.isArray(c.ports)) return c.ports.map(p => ({n:p[0], px:p[1], py:p[2]}));
-  return [['W', vx, vy + vh / 2], ['E', vx + vw, vy + vh / 2], ['N', vx + vw / 2, vy], ['S', vx + vw / 2, vy + vh]].map(p => ({n:p[0], px:p[1], py:p[2]}));
+  let ps;
+  if (c && c.ports === 'stencil' && sym?.ports) ps = sym.ports.filter(p => p[0] !== 'center').map(p => { const f = c.portFix?.[p[0]]; return {n:p[0] || '·', px:f ? f[0] : p[1] * (vw - 4), py:f ? f[1] : p[2] * (vh - 4)}; });
+  else if (c && Array.isArray(c.ports)) ps = c.ports.map(p => ({n:p[0], px:p[1], py:p[2]}));
+  else ps = [['W', vx, vy + vh / 2], ['E', vx + vw, vy + vh / 2], ['N', vx + vw / 2, vy], ['S', vx + vw / 2, vy + vh]].map(p => ({n:p[0], px:p[1], py:p[2]}));
+  const op = /^v_[a-z]+_([a-z]+)/.exec(it.key);
+  if (op && ACT_TOP[op[1]] !== undefined && !ps.some(p => p.n === 'A')) ps.push({n:'A', px:24, py:ACT_TOP[op[1]]});
+  return ps;
 };
 /* local viewBox coordinates -> world */
+/* cosine and sine of a rotation, exact for quarter turns so connection points do not drift by rounding */
+const cosSin = deg => { const q = ((deg || 0) % 360 + 360) % 360; if (q % 90 === 0) return [[1, 0], [0, 1], [-1, 0], [0, -1]][q / 90]; const r = q * Math.PI / 180; return [Math.cos(r), Math.sin(r)]; };
 S.toWorld = (it, px, py) => {
   const [vx, vy, vw, vh] = isInst(it) ? [0, 0, 48, 48] : vbOf(it.key), k = kOf(it) * (it.s || 1);
   let lx = (px - vx - vw / 2) * k, ly = (py - vy - vh / 2) * k;
-  if (it.flip) lx = -lx; const r = (it.rot || 0) * Math.PI / 180;
-  return [it.x + lx * Math.cos(r) - ly * Math.sin(r), it.y + lx * Math.sin(r) + ly * Math.cos(r)];
+  if (it.flip) lx = -lx; const [c, s] = cosSin(it.rot);
+  return [it.x + lx * c - ly * s, it.y + lx * s + ly * c];
 };
 S.toLocal = (it, x, y) => {
-  const [vx, vy, vw, vh] = isInst(it) ? [0, 0, 48, 48] : vbOf(it.key), k = kOf(it) * (it.s || 1), r = -(it.rot || 0) * Math.PI / 180;
-  const dx = x - it.x, dy = y - it.y; let lx = dx * Math.cos(r) - dy * Math.sin(r), ly = dx * Math.sin(r) + dy * Math.cos(r);
+  const [vx, vy, vw, vh] = isInst(it) ? [0, 0, 48, 48] : vbOf(it.key), k = kOf(it) * (it.s || 1), [c, s] = cosSin(-(it.rot || 0));
+  const dx = x - it.x, dy = y - it.y; let lx = dx * c - dy * s, ly = dx * s + dy * c;
   if (it.flip) lx = -lx; return [lx / k + vx + vw / 2, ly / k + vy + vh / 2];
 };
 S.bbox = it => { const b = S.box(it), r = Math.abs(((it.rot || 0) % 180)) === 90; const w = r ? b.h : b.w, h = r ? b.w : b.h; return {x:it.x - w / 2, y:it.y - h / 2, w, h}; };
@@ -107,18 +115,186 @@ S.endPoint = (doc, end) => {
   if (end.line) { const l = doc.lines.find(x => x.id === end.line); if (!l) return null; const s = segs(l.pts)[Math.min(end.seg, l.pts.length - 2)]; if (!s) return null; return [s[0][0] + (s[1][0] - s[0][0]) * end.t, s[0][1] + (s[1][1] - s[0][1]) * end.t]; }
   return null;
 };
-/* keep attached ends on their ports; keep the neighbouring segment orthogonal by moving interior vertices only */
+/* ---------------- connection directions and orthogonal routing ---------------- */
+/* Every connection has an outward direction: a pipe leaves a valve's west port heading west, a transmitter's top port
+   heading up. Routes start and finish along those directions and keep clear of the symbols they join. */
+const NAMED_DIR = {W:[-1, 0], E:[1, 0], N:[0, -1], S:[0, 1], A:[0, -1]};
+const portNameAt = (it, px, py) => (S.ports(it).find(p => Math.abs(p.px - px) < .01 && Math.abs(p.py - py) < .01) || {}).n;
+S.dirAt = (it, px, py) => {
+  const n = CAT[it.key]?.ports === 'stencil' ? null : portNameAt(it, px, py); /* draw.io stencil port names are not reliable: use where the point is */
+  let d = n ? NAMED_DIR[n] || (/^[NSWE]\d+$/.test(n) ? NAMED_DIR[n[0]] : null) : null;
+  if (!d) { const [vx, vy, vw, vh] = isInst(it) ? [0, 0, 48, 48] : vbOf(it.key), rx = (px - vx - vw / 2) / (vw / 2), ry = (py - vy - vh / 2) / (vh / 2); d = Math.abs(rx) >= Math.abs(ry) ? [rx < 0 ? -1 : 1, 0] : [0, ry < 0 ? -1 : 1]; }
+  let [dx, dy] = d; if (it.flip && !isInst(it)) dx = -dx;
+  const q = isInst(it) ? 0 : Math.round(((it.rot || 0) % 360 + 360) % 360 / 90) % 4;
+  for (let i = 0; i < q; i++) [dx, dy] = [-dy, dx];
+  return [dx || 0, dy || 0];
+};
+/** outward direction at a line end: the port's direction, or square off a tee towards `toward`; null for a free end */
+S.endDir = (doc, end, toward) => {
+  if (!end) return null;
+  if (end.id) { const it = doc.items.find(i => i.id === end.id); return it && it.key !== 'a_text' && it.key !== 'a_cloud' ? S.dirAt(it, end.px, end.py) : null; }
+  if (end.line) {
+    const l = doc.lines.find(x => x.id === end.line), s = l && segs(l.pts)[Math.min(end.seg, l.pts.length - 2)]; if (!s) return null;
+    const p = S.endPoint(doc, end), hz = Math.abs(s[1][0] - s[0][0]) >= Math.abs(s[1][1] - s[0][1]);
+    return hz ? [0, toward && toward[1] < p[1] ? -1 : 1] : [toward && toward[0] < p[0] ? -1 : 1, 0];
+  }
+  return null;
+};
+S.endBox = (doc, end) => { const it = end?.id && doc.items.find(i => i.id === end.id); return it && it.key !== 'a_text' && it.key !== 'a_cloud' ? S.bbox(it) : null; };
+const EPS = .5;
+const dirOf = (p, q) => Math.abs(p[0] - q[0]) < EPS ? [0, Math.sign(q[1] - p[1])] : Math.abs(p[1] - q[1]) < EPS ? [Math.sign(q[0] - p[0]), 0] : null;
+/** drop repeated points and merge straight runs */
+const cleanPts = pts => {
+  const out = [];
+  pts.forEach(p => { const q = out[out.length - 1]; if (!q || Math.hypot(p[0] - q[0], p[1] - q[1]) > .01) out.push([p[0], p[1]]); });
+  for (let i = out.length - 2; i > 0; i--) { const a = out[i - 1], b = out[i], c = out[i + 1]; if ((Math.abs(a[0] - b[0]) < EPS && Math.abs(b[0] - c[0]) < EPS) || (Math.abs(a[1] - b[1]) < EPS && Math.abs(b[1] - c[1]) < EPS)) out.splice(i, 1); }
+  return out;
+};
+S.cleanPts = cleanPts;
+/** does the axis-aligned segment p–q pass through the inside of box b (grown by pad)? Touching an edge does not count. */
+const hitsBox = (p, q, b, pad = 0) => Math.max(p[0], q[0]) > b.x - pad + .01 && Math.min(p[0], q[0]) < b.x + b.w + pad - .01 && Math.max(p[1], q[1]) > b.y - pad + .01 && Math.min(p[1], q[1]) < b.y + b.h + pad - .01;
+/** Orthogonal route from a (leaving along da) to b (arriving against db, the outward direction at b). da or db may be
+    null for a free end. boxA and boxB are the symbols at each end: the route leaves them straight and does not cut back
+    through them. Candidate L, Z and U shapes are scored by length, bends and any symbol in `obstacles` they cross. */
+S.route = (a, da, b, db, o = {}) => {
+  const g = o.grid || 10, m = o.margin ?? 8, boxA = o.boxA, boxB = o.boxB, obs = o.obstacles || [], keep = o.keep || [];
+  const out = (p, d, box) => { if (!d) return p; let t = m; if (box) t += Math.max(0, d[0] > 0 ? box.x + box.w - p[0] : d[0] < 0 ? p[0] - box.x : d[1] > 0 ? box.y + box.h - p[1] : p[1] - box.y); return [p[0] + d[0] * t, p[1] + d[1] * t]; };
+  const A1 = out(a, da, boxA), B1 = out(b, db, boxB), sn = v => Math.round(v / g) * g;
+  const xs = new Set([A1[0], B1[0]]), ys = new Set([A1[1], B1[1]]);
+  const mid = (u, v, set) => { const c = (u + v) / 2, s = sn(c); set.add(Math.abs(u - v) > 2 * g && s > Math.min(u, v) && s < Math.max(u, v) ? s : c); };
+  mid(A1[0], B1[0], xs); mid(A1[1], B1[1], ys);
+  const bxs = [boxA, boxB].filter(Boolean);
+  if (bxs.length) {
+    xs.add(Math.floor((Math.min(...bxs.map(q => q.x)) - m) / g) * g); xs.add(Math.ceil((Math.max(...bxs.map(q => q.x + q.w)) + m) / g) * g);
+    ys.add(Math.floor((Math.min(...bxs.map(q => q.y)) - m) / g) * g); ys.add(Math.ceil((Math.max(...bxs.map(q => q.y + q.h)) + m) / g) * g);
+  }
+  const cands = [[A1, B1], [A1, [B1[0], A1[1]], B1], [A1, [A1[0], B1[1]], B1]];
+  xs.forEach(x => cands.push([A1, [x, A1[1]], [x, B1[1]], B1]));
+  ys.forEach(y => cands.push([A1, [A1[0], y], [B1[0], y], B1]));
+  xs.forEach(x => ys.forEach(y => { cands.push([A1, [A1[0], y], [x, y], [x, B1[1]], B1]); cands.push([A1, [x, A1[1]], [x, y], [B1[0], y], B1]); }));
+  const nd = db ? [-db[0], -db[1]] : null; let best = null;
+  for (const c of cands) {
+    const raw = [a, ...c, b].filter((p, i, arr) => !i || Math.hypot(p[0] - arr[i - 1][0], p[1] - arr[i - 1][1]) > .01);
+    if (raw.length < 2) continue;
+    let ok = true, prev = null, len = 0;
+    for (let i = 1; i < raw.length; i++) { const d = dirOf(raw[i - 1], raw[i]); if (!d || (prev && d[0] === -prev[0] && d[1] === -prev[1])) { ok = false; break; } prev = d; len += Math.abs(raw[i][0] - raw[i - 1][0]) + Math.abs(raw[i][1] - raw[i - 1][1]); }
+    if (!ok) continue;
+    const p = cleanPts(raw);
+    if (da) { const d = dirOf(p[0], p[1]); if (!d || d[0] !== da[0] || d[1] !== da[1]) continue; }
+    if (nd) { const d = dirOf(p[p.length - 2], p[p.length - 1]); if (!d || d[0] !== nd[0] || d[1] !== nd[1]) continue; }
+    let pen = 0;
+    for (let i = 1; i < p.length; i++) {
+      const s0 = p[i - 1], s1 = p[i];
+      if (boxA && i > 1 && hitsBox(s0, s1, boxA)) pen += 1e4;
+      if (boxB && i < p.length - 1 && hitsBox(s0, s1, boxB)) pen += 1e4;
+      obs.forEach(q => { if (hitsBox(s0, s1, q)) pen += 400; });
+    }
+    for (let i = 1; i < p.length - 1; i++) pen += (Math.abs(p[i][0] / g - Math.round(p[i][0] / g)) > .01 ? 1 : 0) + (Math.abs(p[i][1] / g - Math.round(p[i][1] / g)) > .01 ? 1 : 0); // prefer bends on the grid
+    keep.forEach(k => { if (!segs(p).some(([s0, s1]) => projSeg(k, s0, s1).d < .5 && Math.min(Math.hypot(k[0] - s0[0], k[1] - s0[1]), Math.hypot(k[0] - s1[0], k[1] - s1[1])) >= 10)) pen += 60; }); // prefer routes that keep tees where they are, clear of bends
+    const score = len + (p.length - 2) * 25 + pen;
+    if (!best || score < best.score) best = {score, p};
+  }
+  return best ? best.p : cleanPts([a, [b[0], a[1]], b]);
+};
+/** route a line between its two ends (attached ends follow their symbols; a free end stays where it is) */
+S.autoRoute = (doc, l, keep = []) => {
+  const n = l.pts.length, pa = S.endPoint(doc, l.a) || l.pts[0], pb = S.endPoint(doc, l.b) || l.pts[n - 1], ends = new Set([l.a?.id, l.b?.id]);
+  const obstacles = doc.items.filter(i => !ends.has(i.id) && i.key !== 'a_text' && i.key !== 'a_cloud').map(S.bbox);
+  l.pts = S.route(pa, S.endDir(doc, l.a, pb), pb, S.endDir(doc, l.b, pa), {boxA:S.endBox(doc, l.a), boxB:S.endBox(doc, l.b), grid:doc.config.grid || 10, obstacles, keep});
+  return l;
+};
+/* tees (line ends attached part-way along another line) are kept at the same place when that line changes shape */
+const clampT = t => Math.min(.98, Math.max(.02, t));
+const projectOnto = (pts, p) => { let best = null; segs(pts).forEach(([a, b], seg) => { const q = projSeg(p, a, b); if (!best || q.d < best.d) best = {seg, t:q.t, d:q.d}; }); return best; };
+const pointOn = (pts, e) => { const s = segs(pts)[Math.min(e.seg, pts.length - 2)]; return s && [s[0][0] + (s[1][0] - s[0][0]) * e.t, s[0][1] + (s[1][1] - s[0][1]) * e.t]; };
+/* a tee that lands near a bend is moved along its run, so a branch never starts on a corner */
+const offCorner = (pts, q) => { const s = segs(pts)[q.seg], L = Math.hypot(s[1][0] - s[0][0], s[1][1] - s[0][1]) || 1, m = Math.min(15, L / 2) / L; return Math.min(1 - m, Math.max(m, q.t)); };
+const retargetTees = (doc, l, oldPts) => doc.lines.forEach(m => ['a', 'b'].forEach(w => {
+  const e = m[w]; if (!e || e.line !== l.id) return; const p = pointOn(oldPts, e); if (!p) return; const q = projectOnto(l.pts, p); if (q) { e.seg = q.seg; e.t = q.d > .5 ? offCorner(l.pts, q) : clampT(q.t); }
+}));
+const teePoints = (doc, l, pts) => { const out = []; doc.lines.forEach(m => ['a', 'b'].forEach(w => { const e = m[w]; if (e?.line === l.id) { const p = pointOn(pts, e); if (p) out.push(p); } })); return out; };
+S.retargetTees = retargetTees;
+/* keep attached ends on their ports. Lines routed automatically are re-routed when an end moves; lines the user shaped
+   by hand keep their bends, with the neighbouring segment kept orthogonal by moving interior vertices only. */
 S.resolve = doc => {
-  for (let pass = 0; pass < 2; pass++) doc.lines.forEach(l => {
+  for (let pass = 0; pass < 3; pass++) doc.lines.forEach(l => {
+    const old = l.pts.map(p => [p[0], p[1]]); let moved = false;
     ['a', 'b'].forEach(w => {
       const e = l[w]; if (!e) return; const np = S.endPoint(doc, e); if (!np) { l[w] = null; return; }
-      const n = l.pts.length, i = w === 'a' ? 0 : n - 1, j = w === 'a' ? 1 : n - 2, old = l.pts[i];
-      if (Math.abs(old[0] - np[0]) < .01 && Math.abs(old[1] - np[1]) < .01) return;
-      if (n > 2 && j > 0 && j < n - 1) { const nb = l.pts[j]; if (Math.abs(old[1] - nb[1]) < .5) nb[1] = np[1]; else if (Math.abs(old[0] - nb[0]) < .5) nb[0] = np[0]; }
+      const n = l.pts.length, i = w === 'a' ? 0 : n - 1, j = w === 'a' ? 1 : n - 2, cur = l.pts[i];
+      if (Math.abs(cur[0] - np[0]) < .01 && Math.abs(cur[1] - np[1]) < .01) return;
+      moved = true;
+      if (!l.auto && n > 2 && j > 0 && j < n - 1) { const nb = l.pts[j]; if (Math.abs(cur[1] - nb[1]) < .5) nb[1] = np[1]; else if (Math.abs(cur[0] - nb[0]) < .5) nb[0] = np[0]; }
       l.pts[i] = [np[0], np[1]];
     });
-    if (l.pts.length === 2) { const [p, q] = l.pts; if (Math.abs(p[0] - q[0]) > .5 && Math.abs(p[1] - q[1]) > .5 && doc.config.ortho) l.pts.splice(1, 0, [q[0], p[1]]); }
+    if (moved && l.auto && doc.config.ortho) S.autoRoute(doc, l, teePoints(doc, l, old));
+    else if (l.pts.length === 2) { const [p, q] = l.pts; if (Math.abs(p[0] - q[0]) > .5 && Math.abs(p[1] - q[1]) > .5 && doc.config.ortho) l.pts.splice(1, 0, [q[0], p[1]]); }
+    if (l.pts.length !== old.length || (moved && l.auto)) retargetTees(doc, l, old);
   });
+};
+
+/* ---------------- inline symbols: drop one on a pipe to insert it; delete it and the pipe joins up again ---------------- */
+S.inlinePorts = it => {
+  if (!it || isInst(it) || ['equipment', 'instrument', 'annotation', 'connector'].includes(roleOf(it))) return null;
+  const ps = S.ports(it), w = ps.find(p => p.n === 'W'), e = ps.find(p => p.n === 'E');
+  return w && e && Math.abs(w.py - e.py) < .01 ? [w, e] : null;
+};
+/** the straight pipe segment nearest p, within R */
+S.pipeNear = (doc, p, R) => {
+  let best = null;
+  doc.lines.forEach(l => { if (LT[l.type]?.cat !== 'pipe') return; segs(l.pts).forEach(([a, b], si) => { if (Math.abs(a[0] - b[0]) > .5 && Math.abs(a[1] - b[1]) > .5) return; const q = projSeg(p, a, b); if (q.d < R && (!best || q.d < best.d)) best = {l, si, q:[q.x, q.y], d:q.d}; }); });
+  return best;
+};
+/** Put an inline symbol (valve, fitting, flow element…) into a pipe: it turns to the pipe's direction with its west
+    port upstream, sits on the pipe, and the pipe is split in two, both attached. False if it does not fit there. */
+S.insertInline = (doc, it, hit, snap = true) => {
+  const ports = S.inlinePorts(it); if (!ports) return false;
+  const [w, e] = ports, l = hit.l, a = l.pts[hit.si], b = l.pts[hit.si + 1], hz = Math.abs(a[1] - b[1]) < .5, g = doc.config.grid || 10, keep = {x:it.x, y:it.y, rot:it.rot, flip:it.flip};
+  it.rot = hz ? 0 : b[1] > a[1] ? 90 : 270; it.flip = hz && b[0] < a[0];
+  it.x = 0; it.y = 0; const W0 = S.toWorld(it, w.px, w.py), E0 = S.toWorld(it, e.px, e.py);
+  const k = hz ? 0 : 1, lo = Math.min(a[k], b[k]), hi = Math.max(a[k], b[k]), half = Math.abs(E0[k] - W0[k]) / 2;
+  let c = hit.q[k]; if (snap) c = Math.round(c / g) * g;
+  if (c - half < lo + 1 || c + half > hi - 1) c = hit.q[k];                     // keep the exact drop point if the grid point does not fit
+  if (c - half < lo + 1 || c + half > hi - 1) { Object.assign(it, keep); return false; }
+  const q = hz ? [c, a[1]] : [a[0], c]; it.x = q[0] - (W0[0] + E0[0]) / 2; it.y = q[1] - (W0[1] + E0[1]) / 2;
+  const W = S.toWorld(it, w.px, w.py), E = S.toWorld(it, e.px, e.py), old = l.pts.map(p => [p[0], p[1]]), dn = clone(l);
+  dn.id = uid('l_');
+  l.pts = cleanPts([...old.slice(0, hit.si + 1), W]); l.b = {id:it.id, px:w.px, py:w.py};
+  dn.pts = cleanPts([E, ...old.slice(hit.si + 1)]); dn.a = {id:it.id, px:e.px, py:e.py};
+  const longest = pts => Math.max(0, ...segs(pts).map(([p, r]) => Math.hypot(r[0] - p[0], r[1] - p[1])));
+  const upKeeps = longest(l.pts) >= longest(dn.pts);                            // one line number and one flow arrow, on the longer part
+  if (l.showLabel !== false) (upKeeps ? dn : l).showLabel = false;
+  if (l.flowArrow) (upKeeps ? dn : l).flowArrow = false;
+  doc.lines.splice(doc.lines.indexOf(l) + 1, 0, dn);
+  doc.lines.forEach(m => ['a', 'b'].forEach(s => {
+    const en = m[s]; if (!en || en.line !== l.id || m === l || m === dn) return; const p = pointOn(old, en); if (!p) return;
+    const pu = projectOnto(l.pts, p), pd = projectOnto(dn.pts, p), [to, q2] = pu.d <= pd.d ? [l, pu] : [dn, pd];
+    en.line = to.id; en.seg = q2.seg; en.t = clampT(q2.t);
+  }));
+  return true;
+};
+/** When an inline symbol is deleted, join the two pipes on its west and east ports back into one line, if they are
+    the same line (same type and designation). Returns true when the pipe was joined. */
+S.heal = (doc, it, gone = new Set()) => {
+  const ports = S.inlinePorts(it); if (!ports) return false;
+  const [w, e] = ports, at = (l, p) => ['a', 'b'].find(s => l[s]?.id === it.id && Math.abs(l[s].px - p.px) < .01 && Math.abs(l[s].py - p.py) < .01);
+  const pick = p => doc.lines.filter(l => !gone.has(l.id) && LT[l.type]?.cat === 'pipe' && at(l, p));
+  const lw = pick(w), le = pick(e); if (lw.length !== 1 || le.length !== 1 || lw[0] === le[0]) return false;
+  const P = lw[0], Q = le[0]; if (P.type !== Q.type || JSON.stringify(P.des || {}) !== JSON.stringify(Q.des || {})) return false;
+  const tees = []; doc.lines.forEach(m => ['a', 'b'].forEach(s => { const en = m[s]; if (en && (en.line === P.id || en.line === Q.id)) tees.push([en, S.endPoint(doc, en)]); }));
+  if (at(P, w) === 'a') { P.pts.reverse(); [P.a, P.b] = [P.b, P.a]; }            // P now ends at the symbol…
+  if (at(Q, e) === 'b') { Q.pts.reverse(); [Q.a, Q.b] = [Q.b, Q.a]; }            // …and Q starts there
+  const pa = P.pts[P.pts.length - 1], pb = Q.pts[0], bridge = Math.abs(pa[0] - pb[0]) > .5 && Math.abs(pa[1] - pb[1]) > .5 ? [[pb[0], pa[1]]] : [];
+  P.pts = cleanPts([...P.pts, ...bridge, ...Q.pts]); P.b = Q.b;
+  P.showLabel = P.showLabel !== false || Q.showLabel !== false; P.flowArrow = !!(P.flowArrow || Q.flowArrow); P.auto = !!(P.auto && Q.auto);
+  doc.lines.splice(doc.lines.indexOf(Q), 1);
+  tees.forEach(([en, p]) => { if (!p) return; const q = projectOnto(P.pts, p); en.line = P.id; en.seg = q.seg; en.t = clampT(q.t); });
+  return true;
+};
+/** reverse a line's direction; tees on it keep their place */
+S.reverseLine = (doc, l) => {
+  const n = l.pts.length; l.pts.reverse(); [l.a, l.b] = [l.b, l.a];
+  doc.lines.forEach(m => ['a', 'b'].forEach(s => { const en = m[s]; if (en?.line === l.id) { en.seg = n - 2 - Math.min(en.seg, n - 2); en.t = 1 - en.t; } }));
 };
 /* polyline offset for double lines (mitred joins) */
 function offsetPoly(pts, d) {
@@ -214,16 +390,60 @@ function cloudPath(x, y, w, h) {
   for (let i = nx - 1; i >= 0; i--) arc(x + w * i / nx, y + h); for (let i = ny - 1; i >= 0; i--) arc(x, y + h * i / ny);
   return `<path d="${d} Z" fill="none" stroke="currentColor" stroke-width="1.4"/>`;
 }
-function itemLabel(it, doc) {
-  const r = roleOf(it), b = S.bbox(it), t = tagFull(doc, it);
+/* ---------------- label placement ---------------- */
+/* Tags and line numbers go where they clear lines, symbols and other labels: a valve's tag moves beside its actuator
+   when a signal arrives from above, a tank's tag moves above it when its outlet leaves from the bottom, a line number
+   moves along its pipe away from tappings. A position chosen in Properties is always kept. */
+const textW = (t, fs) => String(t).length * fs * .58 + 2;
+const labelRows = (it, doc) => { const r = roleOf(it), t = tagFull(doc, it), rows = []; if (t) rows.push([t, r === 'equipment' ? 11 : 9, 700]); if (r === 'equipment' && it.desc) rows.push([it.desc.toUpperCase(), 8, 500]); return rows; };
+const labelSpots = it => { const r = roleOf(it), q = Math.round(((it.rot || 0) % 360 + 360) % 360 / 90) % 4; return r === 'equipment' ? ['below', 'above', 'right', 'left'] : q % 2 ? ['right', 'left', 'above', 'below'] : ['above', 'upright', 'below', 'right', 'left']; };
+const labelAt = (it, pos, rows) => {
+  const b = S.bbox(it), lh = 12, n = rows.length; let x = it.x, y, a = 'middle';
+  if (pos === 'below') y = b.y + b.h + 11; else if (pos === 'above') y = b.y - 4 - (n - 1) * lh;
+  else if (pos === 'left') { x = b.x - 5; a = 'end'; y = it.y + 3 - (n - 1) * lh / 2; }
+  else if (pos === 'upright') { x = it.x + b.w * .3; a = 'start'; y = b.y + 14; }
+  else { x = b.x + b.w + 5; a = 'start'; y = it.y + 3 - (n - 1) * lh / 2; }
+  const w = Math.max(...rows.map(r => textW(r[0], r[1]))), x0 = a === 'middle' ? x - w / 2 : a === 'end' ? x - w : x;
+  return {x, y, a, rows, box:{x:x0, y:y - rows[0][1] * .85, w, h:(n - 1) * lh + rows[0][1]}};
+};
+S.labelPlan = doc => {
+  const plan = {items:{}, lines:{}}, all = doc.lines.map(l => ({id:l.id, s:segs(l.pts)})), syms = doc.items.filter(i => i.key !== 'a_text' && i.key !== 'a_cloud').map(i => ({id:i.id, b:S.bbox(i)})), taken = [];
+  const area = (a, b) => Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y));
+  /* 0 when the label is clear; otherwise a penalty for each line it sits on and for the area it covers of symbols and other labels */
+  const cost = (box, ownItem, ownLine, ownSeg) => all.reduce((c, {id, s}) => c + s.filter(([p, q], k) => !(id === ownLine && k === ownSeg) && hitsBox(p, q, box, 1.5)).length * 40, 0)
+    + syms.reduce((c, o) => c + (o.id === ownItem ? 0 : area(box, o.b) * .3), 0) + taken.reduce((c, t) => c + area(box, t), 0);
+  const best = cands => cands.reduce((m, c) => !m || c.cost < m.cost ? c : m, null);
+  doc.items.forEach(it => {
+    if (isInst(it) || roleOf(it) === 'annotation') return; const rows = labelRows(it, doc); if (!rows.length) return;
+    const pick = it.tagPos ? labelAt(it, it.tagPos, rows) : (labelSpots(it).map(s => labelAt(it, s, rows)).find(L => (L.cost = cost(L.box, it.id, null, -1)) === 0) || best(labelSpots(it).map(s => Object.assign(labelAt(it, s, rows), {cost:cost(labelAt(it, s, rows).box, it.id, null, -1)}))));
+    plan.items[it.id] = pick; taken.push(pick.box);
+  });
+  doc.lines.forEach(l => {
+    const cat = LT[l.type]?.cat, txt = cat === 'pipe' && l.type !== 'procconn' ? S.lineNumber(doc, l) : l.cable || ''; if (!txt || l.showLabel === false) return;
+    const fs = cat === 'pipe' ? 8.6 : 7.6, w = textW(txt, fs);
+    const ss = segs(l.pts).map((s, i) => ({s, i, L:Math.hypot(s[1][0] - s[0][0], s[1][1] - s[0][1])})).filter(x => x.L >= 20).sort((x, y) => y.L - x.L);
+    if (!ss.length || ss[0].L < 50) return;                                       // too short to carry a number (as before)
+    const mk = (x, t, side) => {
+      const [a, b] = x.s, hz = Math.abs(a[1] - b[1]) < Math.abs(a[0] - b[0]), mx = a[0] + (b[0] - a[0]) * t + (l.labelDx || 0), my = a[1] + (b[1] - a[1]) * t + (l.labelDy || 0);
+      if (hz) { const y = side < 0 ? my - 5 : my + 5 + fs * .8; return {hz, x:mx, y, txt, fs, seg:x.i, box:{x:mx - w / 2, y:y - fs * .8, w, h:fs}, fits:x.L - w > 8}; }
+      const xx = side < 0 ? mx - 5 : mx + 5 + fs * .8; return {hz, x:xx, y:my, txt, fs, seg:x.i, box:{x:xx - fs * .8, y:my - w / 2, w:fs, h:w}, fits:x.L - w > 8};
+    };
+    let pick;
+    if (l.labelDx || l.labelDy) pick = mk(ss[0], .5, -1);
+    else {
+      const cands = []; ss.slice(0, 4).forEach(x => [.5, .35, .65, .25, .75].forEach(t => [-1, 1].forEach(side => { const c = mk(x, t, side); c.cost = cost(c.box, null, l.id, x.i) + (c.fits ? 0 : 30); cands.push(c); })));
+      pick = cands.find(c => c.cost === 0) || best(cands);
+    }
+    plan.lines[l.id] = pick; taken.push(pick.box);
+  });
+  return plan;
+};
+function itemLabel(it, doc, plan) {
+  const r = roleOf(it), b = S.bbox(it);
   if (isInst(it) || r === 'annotation') { if (it.key === 'a_text') return `<text class="st-note" x="${it.x}" y="${it.y + 4}" font-size="${(11 * (it.s || 1)).toFixed(1)}" text-anchor="middle">${esc(it.text || 'TEXT')}</text>`; if (it.key === 'a_cloud') return it.rev ? `<g class="st-revtri"><path d="M${b.x + b.w - 4} ${b.y - 18} l9 15 h-18 z" fill="none" stroke="currentColor" stroke-width="1.2"/>${TX(b.x + b.w - 4, b.y - 6, it.rev, 8)}</g>` : ''; return ''; }
-  const pos = it.tagPos || (r === 'equipment' ? 'below' : 'above');
-  const lines = []; if (t) lines.push([t, r === 'equipment' ? 11 : 9, 700]);
-  if (r === 'equipment' && it.desc) lines.push([it.desc.toUpperCase(), 8, 500]);
-  if (!lines.length) return '';
-  const lh = 12; let x = it.x, y, a = 'middle';
-  if (pos === 'below') y = b.y + b.h + 11; else if (pos === 'above') y = b.y - 4 - (lines.length - 1) * lh; else if (pos === 'left') { x = b.x - 5; a = 'end'; y = it.y + 3; } else { x = b.x + b.w + 5; a = 'start'; y = it.y + 3; }
-  return `<g class="st-lbl">${lines.map((l, i) => TX(x, y + i * lh, l[0], l[1], a, l[2])).join('')}</g>`;
+  const rows = labelRows(it, doc); if (!rows.length) return '';
+  const L = plan?.items?.[it.id] || labelAt(it, it.tagPos || (r === 'equipment' ? 'below' : 'above'), rows), lh = 12;
+  return `<g class="st-lbl">${L.rows.map((q, i) => TX(L.x, L.y + i * lh, q[0], q[1], L.a, q[2])).join('')}</g>`;
 }
 function decorate(pts, st) {
   if (!st.marks) return ''; let s = '', acc = 14;
@@ -261,7 +481,10 @@ function linePath(pts, hops) {
   });
   return d;
 }
-function lineLabel(doc, l) {
+function lineLabel(doc, l, plan) {
+  const P = plan?.lines?.[l.id];
+  if (P) return P.hz ? `<text class="st-lno" x="${P.x}" y="${P.y}" font-size="${P.fs}" text-anchor="middle">${esc(P.txt)}</text>` : `<text class="st-lno" x="${P.x}" y="${P.y}" font-size="${P.fs}" text-anchor="middle" transform="rotate(-90 ${P.x} ${P.y})">${esc(P.txt)}</text>`;
+  if (plan) return '';
   const cat = LT[l.type]?.cat, txt = cat === 'pipe' && l.type !== 'procconn' ? S.lineNumber(doc, l) : l.cable || ''; if (!txt || l.showLabel === false) return '';
   let best = null; segs(l.pts).forEach(([a, b]) => { const L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (!best || L > best.L) best = {a, b, L}; });
   if (!best || best.L < 50) return ''; const hz = Math.abs(best.a[1] - best.b[1]) < Math.abs(best.a[0] - best.b[0]);
@@ -269,7 +492,7 @@ function lineLabel(doc, l) {
   const fs = cat === 'pipe' ? 8.6 : 7.6;
   return hz ? `<text class="st-lno" x="${mx}" y="${my - 5}" font-size="${fs}" text-anchor="middle">${esc(txt)}</text>` : `<text class="st-lno" x="${mx - 5}" y="${my}" font-size="${fs}" text-anchor="middle" transform="rotate(-90 ${mx - 5} ${my})">${esc(txt)}</text>`;
 }
-S.renderLine = (doc, l, li) => {
+S.renderLine = (doc, l, li, plan) => {
   const st = doc.config.lines[l.type] || {w:1.2}, cat = LT[l.type]?.cat, hops = hopsFor(doc, li);
   let s = '';
   const dash = st.dash ? ` stroke-dasharray="${st.dash}"` : '';
@@ -279,16 +502,16 @@ S.renderLine = (doc, l, li) => {
   const n = l.pts.length; if (l.arrow === 'end' || l.arrow === 'both') s += arrowHead(l.pts[n - 2], l.pts[n - 1]); if (l.arrow === 'start' || l.arrow === 'both') s += arrowHead(l.pts[1], l.pts[0]);
   if (l.flowArrow) { let best = null; segs(l.pts).forEach(([a, b]) => { const L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (!best || L > best.L) best = {a, b, L}; }); if (best && best.L > 40) { const t = .3, m = [best.a[0] + (best.b[0] - best.a[0]) * t, best.a[1] + (best.b[1] - best.a[1]) * t]; s += arrowHead(best.a, m); } }
   ['a', 'b'].forEach(w => { if (l[w]?.line) { const p = l.pts[w === 'a' ? 0 : n - 1]; s += `<circle cx="${p[0]}" cy="${p[1]}" r="3" fill="currentColor" stroke="none"/>`; } });
-  s += lineLabel(doc, l);
+  s += lineLabel(doc, l, plan);
   s += `<polyline class="st-hit" points="${l.pts.map(p => p.join(',')).join(' ')}"/>`;
   return `<g class="st-line t-${l.type}" data-lid="${l.id}" data-layer="${cat === 'pipe' ? (l.type === 'utility' ? 'UTILITY' : 'PROCESS') : 'SIGNAL'}">${s}</g>`;
 };
-S.renderItem = (doc, it) => {
+S.renderItem = (doc, it, plan) => {
   const b = S.box(it), role = roleOf(it);
   const tf = `translate(${it.x} ${it.y})${isInst(it) || it.key === 'a_text' ? '' : ` rotate(${it.rot || 0})${it.flip ? ' scale(-1 1)' : ''}`}`;
-  return `<g class="st-item r-${role}" data-iid="${it.id}" data-layer="${role === 'instrument' ? 'INSTRUMENTS' : role === 'equipment' ? 'EQUIPMENT' : /valve|relief/.test(role) ? 'VALVES' : 'SYMBOLS'}"><g transform="${tf}">${symMarkup(it, doc)}<rect class="st-hit" x="${-b.w / 2 - 3}" y="${-b.h / 2 - 3}" width="${b.w + 6}" height="${b.h + 6}"/></g>${itemLabel(it, doc)}</g>`;
+  return `<g class="st-item r-${role}" data-iid="${it.id}" data-layer="${role === 'instrument' ? 'INSTRUMENTS' : role === 'equipment' ? 'EQUIPMENT' : /valve|relief/.test(role) ? 'VALVES' : 'SYMBOLS'}"><g transform="${tf}">${symMarkup(it, doc)}<rect class="st-hit" x="${-b.w / 2 - 3}" y="${-b.h / 2 - 3}" width="${b.w + 6}" height="${b.h + 6}"/></g>${itemLabel(it, doc, plan)}</g>`;
 };
-S.renderDrawing = doc => doc.lines.map((l, i) => S.renderLine(doc, l, i)).join('') + doc.items.map(it => S.renderItem(doc, it)).join('');
+S.renderDrawing = doc => { const plan = S.labelPlan(doc); return doc.lines.map((l, i) => S.renderLine(doc, l, i, plan)).join('') + doc.items.map(it => S.renderItem(doc, it, plan)).join(''); };
 
 /* ---------------- sheet frame: border, zones, legend, notes, revisions, title block ---------------- */
 S.legendEntries = doc => {

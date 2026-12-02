@@ -84,29 +84,29 @@ function sample() {
   const it = (key, x, y, extra = {}) => { const o = Object.assign({id:S.uid('i_'), key, x, y, rot:0, s:1, flip:false, tag:'', desc:''}, extra); d.items.push(o); return o; };
   const inst = (x, y, letters, loop, shape = 'discrete', loc = 'field', desc = '') => it('inst', x, y, {inst:{letters, loop, suffix:'', shape, loc}, desc});
   const port = (o, n) => { const p = S.ports(o).find(q => q.n === n) || S.ports(o)[0]; return {id:o.id, px:p.px, py:p.py}; };
-  /* route: 'hv' = horizontal then vertical, 'vh' = vertical then horizontal */
-  const ln = (type, a, b, des = {}, extra = {}, route = null) => { const pa = S.endPoint(d, a), pb = S.endPoint(d, b); const pts = route === 'vh' ? [pa, [pa[0], pb[1]], pb] : route === 'hv' ? [pa, [pb[0], pa[1]], pb] : [pa, pb];
-    const l = Object.assign({id:S.uid('l_'), type, pts, a, b, arrow:LT[type].cat === 'signal' ? 'end' : 'none', des, showLabel:LT[type].cat === 'pipe' && type !== 'procconn', cable:'', props:{}}, extra); d.lines.push(l); return l; };
+  /* lines are routed automatically between their connections, as lines drawn in the studio are */
+  const ln = (type, a, b, des = {}, extra = {}) => { const l = Object.assign({id:S.uid('l_'), type, pts:[S.endPoint(d, a), S.endPoint(d, b)], a, b, arrow:LT[type].cat === 'signal' ? 'end' : 'none', des, showLabel:LT[type].cat === 'pipe' && type !== 'procconn', cable:'', props:{}, auto:true}, extra);
+    d.lines.push(l); S.autoRoute(d, l); return l; };
   const k = 42 / 48;
-  const tk = it('tank', 200, 330, {tag:'TK-101', desc:'Feed tank', tagPos:'above'});
+  const tk = it('tank', 200, 330, {tag:'TK-101', desc:'Feed tank'});
   const sv = it('v_gate_hw', 320, 520 - 12 * k, {untagged:true}), ys = it('ystrainer', 400, 520 + 7 * k, {desc:'Pump suction strainer'}), p = it('eq_pump', 480, 527, {tag:'P-101', desc:'Transfer pump'});
   const ck = it('v_check_none', 600, 400 - 12 * k, {untagged:true}), dv = it('v_gate_hw', 680, 400 - 12 * k, {untagged:true}), fe = it('x_orifice', 780, 400, {letters:'FE', loop:'101', desc:'Orifice plate'});
   const fv = it('v_globe_diaph_fFC', 920, 400 - 7 * k, {letters:'FV', loop:'101', desc:'Transfer flow control valve'}), op = it('l_offpage', 1130, 400, {tag:'TO PID-STUDIO-002', desc:'Continuation', tagPos:'above'});
   const ft = inst(780, 320, 'FT', '101', 'discrete', 'field', 'Transfer flow transmitter'), fic = inst(920, 250, 'FIC', '101', 'shared', 'primary', 'Transfer flow controller');
   const lt = inst(310, 334, 'LT', '102', 'discrete', 'field', 'Feed tank level transmitter'), li = inst(310, 250, 'LI', '102', 'shared', 'primary', 'Feed tank level indication'), lsh = inst(100, 311, 'LSH', '103', 'discrete', 'field', 'Feed tank high level switch');
-  const pi = inst(570, 440, 'PI', '104', 'discrete', 'field', 'Pump discharge pressure gauge');
+  const pi = inst(600, 450, 'PI', '104', 'discrete', 'field', 'Pump discharge pressure gauge');
   const sd = {size:'4', fluid:'CS', class:'1501', ins:'I', seq:'A'}, dd = {size:'3', fluid:'CS', class:'1501', ins:'I', seq:'B'};
-  ln('process', port(tk, 'S'), port(sv, 'W'), sd, {}, 'vh'); ln('process', port(sv, 'E'), port(ys, 'W'), sd, {showLabel:false}); ln('process', port(ys, 'E'), port(p, 'W'), sd, {showLabel:false});
-  const dl = ln('process', port(p, 'E'), port(ck, 'W'), dd, {}, 'vh');
+  ln('process', port(tk, 'S'), port(sv, 'W'), sd); ln('process', port(sv, 'E'), port(ys, 'W'), sd, {showLabel:false}); ln('process', port(ys, 'E'), port(p, 'W'), sd, {showLabel:false});
+  const dl = ln('process', port(p, 'E'), port(ck, 'W'), dd);
   ln('process', port(ck, 'E'), port(dv, 'W'), dd, {showLabel:false}); ln('process', port(dv, 'E'), port(fe, 'W'), dd, {showLabel:false});
   ln('process', port(fe, 'E'), port(fv, 'W'), dd, {showLabel:false}); ln('process', port(fv, 'E'), port(op, 'W'), dd, {flowArrow:true});
   ln('procconn', {id:fe.id, px:24, py:2}, port(ft, 'S'));
-  ln('electric', port(ft, 'N'), port(fic, 'W'), {}, {cable:'C-101A'}, 'vh'); ln('electric', port(fic, 'S'), {id:fv.id, px:24, py:9}, {}, {cable:'C-101B'});
+  ln('electric', port(ft, 'N'), port(fic, 'W'), {}, {cable:'C-101A'}); ln('electric', port(fic, 'S'), port(fv, 'A'), {}, {cable:'C-101B'});
   ln('procconn', {id:tk.id, px:110, py:55 + (334 - 330) * 120 / 110}, port(lt, 'W')); ln('electric', port(lt, 'N'), port(li, 'S'), {}, {cable:'C-102'});
   ln('procconn', {id:tk.id, px:10, py:55 + (311 - 330) * 120 / 110}, port(lsh, 'E'));
-  S.resolve(d);
-  const seg = S.segs(dl.pts).findIndex(([a, b]) => Math.abs(a[0] - b[0]) < .5), A0 = dl.pts[seg], B0 = dl.pts[seg + 1];
-  const t = (440 - A0[1]) / (B0[1] - A0[1]); d.lines.push({id:S.uid('l_'), type:'procconn', pts:[[A0[0], 440], S.endPoint(d, port(pi, 'W'))], a:{line:dl.id, seg, t}, b:port(pi, 'W'), arrow:'none', des:{}, showLabel:false, cable:'', props:{}});
+  /* the pressure gauge taps the pump discharge riser */
+  const seg = S.segs(dl.pts).findIndex(([a, b]) => Math.abs(a[0] - b[0]) < .5), A0 = dl.pts[seg], B0 = dl.pts[seg + 1], t = (450 - A0[1]) / (B0[1] - A0[1]);
+  ln('procconn', {line:dl.id, seg, t}, port(pi, 'W'));
   it('a_text', 640, 640, {text:'SAMPLE DRAWING — EDIT, CHECK AND EXPORT IT. INVENTED TEACHING DATA.'});
   S.resolve(d); d.legend = [...S.usedKeys(d)];
   return d;
@@ -186,24 +186,47 @@ function thumb(x) {
 }
 
 /* ---------------- placing and editing ---------------- */
+/* Symbols snap by their west connection, so a run of valves and fittings sits on one grid line whatever each symbol's
+   size; a connection within half a grid square of another symbol's connection lines up with it instead (so a valve
+   placed beside a pump's discharge is level with it). Instruments and notes snap by their centre. */
+function snapItem(it, skip = new Set()) {
+  const d = st.doc; if (!d.config.snap) return;
+  const g = G(), ps = it.key === 'a_text' || it.key === 'a_cloud' ? [] : S.ports(it), an = S.isInst(it) ? null : ps.find(p => p.n === 'W') || ps[0];
+  const [ax, ay] = an ? S.toWorld(it, an.px, an.py) : [it.x, it.y], lim = g / 2, at = (o, p) => ({w:S.toWorld(o, p.px, p.py), d:S.dirAt(o, p.px, p.py)}), mine = ps.map(p => at(it, p));
+  let bx = null, by = null;
+  /* only connections that face each other count: they are the ones a straight line would join */
+  d.items.forEach(o => { if (o.id === it.id || skip.has(o.id)) return; S.ports(o).forEach(p => { const r = at(o, p); mine.forEach(q => {
+    const ex = r.w[0] - q.w[0], ey = r.w[1] - q.w[1];
+    if (q.d[0] && r.d[0] === -q.d[0] && Math.sign(ex) === q.d[0] && Math.abs(ey) < lim && Math.abs(ex) < 250 && (by === null || Math.abs(ey) < Math.abs(by))) by = ey;
+    if (q.d[1] && r.d[1] === -q.d[1] && Math.sign(ey) === q.d[1] && Math.abs(ex) < lim && Math.abs(ey) < 250 && (bx === null || Math.abs(ex) < Math.abs(bx))) bx = ex; }); }); });
+  it.x += bx !== null ? bx : Math.round(ax / g) * g - ax; it.y += by !== null ? by : Math.round(ay / g) * g - ay;
+}
+const pickR = () => Math.max(8, st.vb.w / 140);
 function place(key, at) {
-  const c = CAT[key]; if (!c) return; const d = st.doc, [x, y] = snapP(at);
-  let it = {id:S.uid('i_'), key, x, y, rot:0, s:1, flip:false, tag:'', desc:''};
+  const c = CAT[key]; if (!c) return; const d = st.doc;
+  let it = {id:S.uid('i_'), key, x:at[0], y:at[1], rot:0, s:1, flip:false, tag:'', desc:''};
   if (key.startsWith('inst:')) { const p = c.preset || {}; it.key = 'inst'; it.inst = {letters:p.letters || 'XX', loop:'', suffix:'', shape:p.shape || 'discrete', loc:p.loc || 'field'}; it.inst.loop = p.shape === 'interlock' ? '' : S.nextLoop(d, it); it.desc = c.name.split(': ')[1] || ''; }
   else if (c.letters) { it.letters = c.letters; it.loop = S.nextLoop(d, it); it.desc = c.name; }
   else if (c.role === 'equipment') { it.tag = S.nextEquipTag(d, c.prefix || 'X'); it.desc = c.name.replace(/ \(.*\)$/, ''); }
   else if (key === 'a_text') it.text = 'NOTE TEXT';
   else if (key === 'a_cloud') { it.w = 160; it.h = 90; it.rev = d.meta.rev; }
   else if (key === 'l_offpage') it.tag = 'TO / FROM DWG';
-  mut(() => d.items.push(it)); st.sel = new Set([it.id]); redraw(); side(); msg(`${c.name} placed. Edit it in Properties.`);
+  /* an inline symbol is placed by its body (the point between its pipe connections), not by the middle of its box,
+     so a valve lands where it was clicked even with an actuator drawn above it; dropped on a pipe, it goes into it */
+  const ip = S.inlinePorts(it); if (ip) { const [w, e] = ip.map(q => S.toWorld(it, q.px, q.py)); it.x += at[0] - (w[0] + e[0]) / 2; it.y += at[1] - (w[1] + e[1]) / 2; }
+  const hit = ip ? S.pipeNear(d, at, pickR() * 1.4) : null; let into = '';
+  mut(() => { d.items.push(it); if (hit && S.insertInline(d, it, hit, d.config.snap)) into = LT[hit.l.type].cat === 'pipe' && hit.l.type !== 'procconn' ? S.lineNumber(d, hit.l) || 'the line' : 'the connection'; else snapItem(it); });
+  st.sel = new Set([it.id]); redraw(); side(); msg(into ? `${c.name} inserted into ${into}: the line is split and both parts are connected.` : `${c.name} placed. Edit it in Properties.`);
 }
 function selected() { const d = st.doc; return {items:d.items.filter(i => st.sel.has(i.id)), lines:d.lines.filter(l => st.sel.has(l.id))}; }
 function del() {
   const {items, lines} = selected(); if (!items.length && !lines.length) return msg('Nothing selected.');
+  let joined = 0;
   mut(() => { const d = st.doc, ids = new Set(items.map(i => i.id)), lids = new Set(lines.map(l => l.id));
+    items.forEach(it => { if (S.heal(d, it, lids)) joined++; });                 // a deleted valve leaves its pipe whole
     d.items = d.items.filter(i => !ids.has(i.id)); d.lines = d.lines.filter(l => !lids.has(l.id));
     d.lines.forEach(l => ['a', 'b'].forEach(w => { if (l[w] && (ids.has(l[w].id) || lids.has(l[w].line))) l[w] = null; })); });
-  st.sel.clear(); redraw(); side();
+  st.sel.clear(); redraw(); side(); if (joined) msg(joined === 1 ? 'Deleted. The pipe on both sides is joined into one line again.' : `Deleted. ${joined} pipes were joined up again.`);
 }
 function copy() { const {items, lines} = selected(); if (!items.length && !lines.length) return msg('Nothing selected.'); st.clip = JSON.parse(JSON.stringify({items, lines})); msg(`Copied ${items.length} symbol(s) and ${lines.length} line(s).`); }
 function paste() {
@@ -219,8 +242,8 @@ function paste() {
   });
   st.sel = new Set([...add.items, ...add.lines]); redraw(); side(); msg('Pasted. Instrument loops, equipment tags and line sequences were renumbered so they stay unique.');
 }
-function rotate(dir = 1) { const {items} = selected(); if (!items.length) return msg('Select a symbol to rotate.'); mut(() => items.forEach(i => { if (!S.isInst(i) && i.key !== 'a_text') i.rot = ((i.rot || 0) + 90 * dir + 360) % 360; })); }
-function flip() { const {items} = selected(); if (!items.length) return msg('Select a symbol to mirror.'); mut(() => items.forEach(i => { if (!S.isInst(i)) i.flip = !i.flip; })); }
+function rotate(dir = 1) { const {items} = selected(); if (!items.length) return msg('Select a symbol to rotate.'); const ids = new Set(items.map(i => i.id)); mut(() => items.forEach(i => { if (!S.isInst(i) && i.key !== 'a_text') { i.rot = ((i.rot || 0) + 90 * dir + 360) % 360; snapItem(i, ids); } })); }
+function flip() { const {items} = selected(); if (!items.length) return msg('Select a symbol to mirror.'); const ids = new Set(items.map(i => i.id)); mut(() => items.forEach(i => { if (!S.isInst(i)) { i.flip = !i.flip; snapItem(i, ids); } })); }
 function nudge(dx, dy) { const {items, lines} = selected(); if (!items.length && !lines.length) return; mut(() => { items.forEach(i => { i.x += dx; i.y += dy; }); lines.forEach(l => { if (!l.a && !l.b) l.pts.forEach(p => { p[0] += dx; p[1] += dy; }); }); }); }
 function align(how) {
   const {items} = selected(); if (items.length < 2) return msg('Select two or more symbols.');
@@ -233,36 +256,63 @@ function align(how) {
 }
 
 /* ---------------- line drawing ---------------- */
+/* the point on a symbol's outer outline reached by walking in from the nearest side of its box, level with p */
+function wallPoint(it, p) {
+  const g = A.$(`[data-iid="${it.id}"]`, st.root); if (!g) return null;
+  const inv = st.svg.getScreenCTM().inverse(), els = [...g.querySelectorAll('path, circle, ellipse, rect, polyline, polygon, line')].filter(el => !el.classList.contains('st-hit') && !el.closest('.st-lbl'))
+    .map(el => { const m = inv.multiply(el.getScreenCTM()); return {el, mi:m.inverse(), sc:Math.hypot(m.a, m.b), fill:getComputedStyle(el).fill !== 'none'}; });
+  const on = (x, y) => els.some(({el, mi, sc, fill}) => { const q = new DOMPoint(x, y).matrixTransform(mi), keep = el.style.strokeWidth; el.style.strokeWidth = String(1.2 / sc); const hit = el.isPointInStroke(q) || (fill && el.isPointInFill(q)); el.style.strokeWidth = keep; return hit; });
+  const b = S.bbox(it), gaps = [p[0] - b.x, b.x + b.w - p[0], p[1] - b.y, b.y + b.h - p[1]], k = gaps.indexOf(Math.min(...gaps));
+  const [sx, sy, ux, uy] = [[b.x - 1, p[1], 1, 0], [b.x + b.w + 1, p[1], -1, 0], [p[0], b.y - 1, 0, 1], [p[0], b.y + b.h + 1, 0, -1]][k];
+  for (let s = 0; s < Math.max(b.w, b.h) + 2; s += .5) { const x = sx + ux * s, y = sy + uy * s; if (on(x, y)) return [x + ux * .6, y + uy * .6]; }
+  return null;
+}
 function target(p, exclude) {
-  const d = st.doc, R = Math.max(8, st.vb.w / 140); let best = null;
+  const d = st.doc, R = pickR(); let best = null;
   d.items.forEach(it => S.ports(it).forEach(pt => { const [x, y] = S.toWorld(it, pt.px, pt.py), dd = Math.hypot(x - p[0], y - p[1]); if (dd < R && (!best || dd < best.dd)) best = {dd, kind:'port', end:{id:it.id, px:pt.px, py:pt.py}, pt:[x, y]}; }));
   if (best) return best;
   d.lines.forEach(l => { if (l.id === exclude) return; S.segs(l.pts).forEach(([a, b], si) => { const q = S.projSeg(p, a, b); if (q.d < R * .7 && q.t > .02 && q.t < .98 && (!best || q.d < best.dd)) { const sp = st.doc.config.snap ? snapAlong(a, b, q) : q; best = {dd:q.d, kind:'line', end:{line:l.id, seg:si, t:sp.t}, pt:[sp.x, sp.y]}; } }); });
   if (best) return best;
+  /* on an equipment body away from its connection points: a nozzle on the outline, level with the pointer */
   const it = d.items.find(i => { const b = S.bbox(i); return S.roleOf(i) === 'equipment' && p[0] > b.x && p[0] < b.x + b.w && p[1] > b.y && p[1] < b.y + b.h; });
-  if (it) { const sp = snapP(p), [px, py] = S.toLocal(it, sp[0], sp[1]); return {kind:'nozzle', end:{id:it.id, px, py}, pt:sp}; }
+  if (it) { const q = wallPoint(it, snapP(p)); if (q) { const [px, py] = S.toLocal(it, q[0], q[1]); return {kind:'nozzle', end:{id:it.id, px, py}, pt:q}; } }
   return {kind:'free', end:null, pt:snapP(p)};
 }
 function snapAlong(a, b, q) { const hz = Math.abs(a[1] - b[1]) < .5, g = G(); if (hz) { const x = Math.round(q.x / g) * g, t = (x - a[0]) / (b[0] - a[0]); return t > 0 && t < 1 ? {x, y:a[1], t} : q; } const y = Math.round(q.y / g) * g, t = (y - a[1]) / (b[1] - a[1]); return t > 0 && t < 1 ? {x:a[0], y, t} : q; }
-function orthoTo(last, c) { if (!st.doc.config.ortho || Math.abs(last[0] - c[0]) < .5 || Math.abs(last[1] - c[1]) < .5) return [c]; return [[c[0], last[1]], c]; }
+/** the points the next click adds: an orthogonal route from the draft's last point to the target, leaving the start
+    connection and entering the target connection straight, clear of both symbols */
+function legTo(t) {
+  const dr = st.draft, d = st.doc, last = dr.pts[dr.pts.length - 1]; if (!d.config.ortho) return [t.pt];
+  const first = dr.pts.length === 1, ends = new Set([dr.a?.id, t.end?.id]);
+  const obstacles = d.items.filter(i => !ends.has(i.id) && i.key !== 'a_text' && i.key !== 'a_cloud').map(S.bbox);
+  return S.route(last, first ? S.endDir(d, dr.a, t.pt) : null, t.pt, t.kind !== 'free' ? S.endDir(d, t.end, last) : null,
+    {boxA:first ? S.endBox(d, dr.a) : null, boxB:t.kind !== 'free' ? S.endBox(d, t.end) : null, grid:G(), obstacles}).slice(1);
+}
 function lineDown(p) {
   const t = target(p, null);
-  if (!st.draft) { st.draft = {pts:[t.pt], a:t.end}; msg('Click to add bends; click a connection point, a line or a symbol to finish. Double-click ends freely. Esc cancels.'); return; }
+  if (!st.draft) { st.draft = {pts:[t.pt], a:t.end, bends:0}; msg('Click to add bends; click a connection point, a line or a symbol to finish. Double-click ends freely. Esc cancels.'); return; }
   const last = st.draft.pts[st.draft.pts.length - 1]; if (Math.hypot(t.pt[0] - last[0], t.pt[1] - last[1]) < 1) return finishLine(null);
-  st.draft.pts.push(...orthoTo(last, t.pt));
-  if (t.kind !== 'free') finishLine(t.end);
+  st.draft.pts.push(...legTo(t));
+  if (t.kind !== 'free') finishLine(t.end); else st.draft.bends++;
 }
 function finishLine(bEnd) {
   const dr = st.draft; st.draft = null; overlay(); if (!dr || dr.pts.length < 2) return;
-  const pts = dr.pts.filter((p, i) => !i || Math.hypot(p[0] - dr.pts[i - 1][0], p[1] - dr.pts[i - 1][1]) > .5);
-  for (let i = pts.length - 2; i > 0; i--) { const [a, b, c] = [pts[i - 1], pts[i], pts[i + 1]]; if ((Math.abs(a[0] - b[0]) < .5 && Math.abs(b[0] - c[0]) < .5) || (Math.abs(a[1] - b[1]) < .5 && Math.abs(b[1] - c[1]) < .5)) pts.splice(i, 1); }
+  const pts = S.cleanPts(dr.pts.filter((p, i) => !i || Math.hypot(p[0] - dr.pts[i - 1][0], p[1] - dr.pts[i - 1][1]) > .5));
   if (pts.length < 2) return;
   const type = st.lineType, cat = LT[type].cat, d = st.doc;
-  const l = {id:S.uid('l_'), type, pts, a:dr.a, b:bEnd, arrow:cat === 'signal' ? 'end' : 'none', des:{}, showLabel:cat === 'pipe' && type !== 'procconn', cable:'', props:{}};
+  /* drawn straight from one connection to another (no bends clicked on the way): routed automatically from now on */
+  const auto = !!d.config.ortho && dr.bends <= (bEnd ? 0 : 1);
+  const l = {id:S.uid('l_'), type, pts, a:dr.a, b:bEnd, arrow:cat === 'signal' ? 'end' : 'none', des:{}, showLabel:cat === 'pipe' && type !== 'procconn', cable:'', props:{}, auto};
   if (cat === 'pipe' && type !== 'procconn') { const ld = st.lastDes[type] || {}; l.des = {size:ld.size || '2', fluid:ld.fluid || (type === 'utility' ? 'IA' : d.config.codes.fluid[0]?.[0] || 'P'), class:ld.class || d.config.codes.cls[0]?.[0] || '', ins:ld.ins || '', seq:S.nextSeq(d, type)}; }
   mut(() => d.lines.push(l)); st.sel = new Set([l.id]); redraw(); side(); msg(`${LT[type].name} drawn${cat === 'pipe' && type !== 'procconn' ? ': ' + S.lineNumber(d, l) : ''}. Edit it in Properties.`);
 }
 
+/** re-route the end leg of a hand-shaped line after its end moved: from the end, straight out of its connection, to the next bend */
+function rerouteEnd(l, w) {
+  const d = st.doc, pts = w === 'a' ? l.pts.map(p => [...p]) : l.pts.map(p => [...p]).reverse(); if (pts.length < 3) return;
+  const e = l[w], leg = S.route(pts[0], S.endDir(d, e, pts[1]), pts[1], null, {boxA:S.endBox(d, e), grid:G()});
+  const np = S.cleanPts([...leg, ...pts.slice(2)]); l.pts = w === 'a' ? np : np.reverse();
+}
 /* ---------------- pointer and keyboard ---------------- */
 function setTool(t) { st.tool = t; st.root.dataset.tool = t; A.$$('[data-tool]', st.root).forEach(b => b.classList.toggle('on', b.dataset.tool === t)); if (t !== 'line') { st.draft = null; } overlay(); }
 function bind() {
@@ -294,7 +344,7 @@ function down(e) {
   if (rs) { const it = st.doc.items.find(i => st.sel.has(i.id)); st.drag = {kind:'resize', it:it.id, s0:it.s || 1, w0:it.w, h0:it.h, p0:p, before:snap()}; return; }
   if (vt) { const l = st.doc.lines.find(x => x.id === vt.dataset.l), i = +vt.dataset.vtx; st.drag = {kind:i === 0 || i === l.pts.length - 1 ? 'endpoint' : 'vertex', l:l.id, i, before:snap(), moved:false}; overlay(); return; }
   if (gi) { const id = gi.dataset.iid; if (e.shiftKey) { st.sel.has(id) ? st.sel.delete(id) : st.sel.add(id); } else if (!st.sel.has(id)) st.sel = new Set([id]);
-    const d = st.doc, ids = new Set([...st.sel]); st.drag = {kind:'move', p0:p, before:snap(), moved:false, orig:d.items.filter(i => ids.has(i.id)).map(i => [i.id, i.x, i.y]), lorig:d.lines.filter(l => (ids.has(l.id) && !l.a && !l.b) || (l.a?.id && ids.has(l.a.id) && l.b?.id && ids.has(l.b.id))).map(l => [l.id, l.pts.map(q => [...q])])};
+    const d = st.doc, ids = new Set([...st.sel]); st.drag = {kind:'move', p0:p, before:snap(), moved:false, primary:id, orig:d.items.filter(i => ids.has(i.id)).map(i => [i.id, i.x, i.y]), lorig:d.lines.filter(l => (ids.has(l.id) && !l.a && !l.b) || (l.a?.id && ids.has(l.a.id) && l.b?.id && ids.has(l.b.id))).map(l => [l.id, l.pts.map(q => [...q])])};
     redraw(); side(); return; }
   if (gl) { const id = gl.dataset.lid; if (e.shiftKey) { st.sel.has(id) ? st.sel.delete(id) : st.sel.add(id); } else st.sel = new Set([id]);
     const l = st.doc.lines.find(x => x.id === id); let seg = -1; S.segs(l.pts).forEach(([a, b], i) => { if (S.projSeg(p, a, b).d < 6) seg = i; });
@@ -304,7 +354,7 @@ function down(e) {
 function move(e) {
   if (st.pointers.has(e.pointerId)) st.pointers.set(e.pointerId, [e.clientX, e.clientY]);
   const p = world(e), dg = st.drag;
-  if (st.tool === 'line' && st.draft && !dg) { const t = target(p, null), last = st.draft.pts[st.draft.pts.length - 1], pv = [...st.draft.pts, ...orthoTo(last, t.pt)];
+  if (st.tool === 'line' && st.draft && !dg) { const t = target(p, null), pv = [...st.draft.pts, ...legTo(t)];
     overlay(`<polyline class="st-draft" points="${pv.map(q => q.join(',')).join(' ')}"/>${t.kind !== 'free' ? `<circle class="st-tgt" cx="${t.pt[0]}" cy="${t.pt[1]}" r="6"/>` : ''}`); return; }
   if (st.tool === 'line' && !dg) { const t = target(p, null); overlay(t.kind !== 'free' ? `<circle class="st-tgt" cx="${t.pt[0]}" cy="${t.pt[1]}" r="6"/>` : ''); return; }
   if (!dg) return;
@@ -312,8 +362,11 @@ function move(e) {
   if (dg.kind === 'pan') { const k = st.vb.w / st.canvas.getBoundingClientRect().width; st.vb.x = dg.vb.x - (e.clientX - dg.cx) * k; st.vb.y = dg.vb.y - (e.clientY - dg.cy) * k; applyVB(); return; }
   if (dg.kind === 'box') { const [x0, y0] = dg.p0; overlay(`<rect class="st-band" x="${Math.min(x0, p[0])}" y="${Math.min(y0, p[1])}" width="${Math.abs(p[0] - x0)}" height="${Math.abs(p[1] - y0)}"/>`); dg.p1 = p; return; }
   const d = st.doc;
-  if (dg.kind === 'move') { let dx = p[0] - dg.p0[0], dy = p[1] - dg.p0[1]; if (d.config.snap) { dx = Math.round(dx / G()) * G(); dy = Math.round(dy / G()) * G(); } if (!dx && !dy && !dg.moved) return; dg.moved = true;
+  if (dg.kind === 'move') { let dx = p[0] - dg.p0[0], dy = p[1] - dg.p0[1]; if (!dg.moved && Math.hypot(dx, dy) < G() / 2) return; dg.moved = true;
+    /* move everything by the pointer, then snap the symbol being dragged by its connection and shift the rest with it */
     dg.orig.forEach(([id, x, y]) => { const it = d.items.find(i => i.id === id); it.x = x + dx; it.y = y + dy; });
+    const pr = d.items.find(i => i.id === dg.primary);
+    if (pr && d.config.snap) { const x0 = pr.x, y0 = pr.y; snapItem(pr, new Set(dg.orig.map(o => o[0]))); const cx = pr.x - x0, cy = pr.y - y0; dg.orig.forEach(([id]) => { if (id === dg.primary) return; const it = d.items.find(i => i.id === id); it.x += cx; it.y += cy; }); dx += cx; dy += cy; }
     dg.lorig.forEach(([id, pts]) => { const l = d.lines.find(x => x.id === id); if (!l) return; l.pts = pts.map(q => [q[0] + dx, q[1] + dy]); });
     S.resolve(d); A.$('.st-draw-g', st.root).innerHTML = S.renderDrawing(d); A.$$('[data-iid]', st.root).forEach(g => g.classList.toggle('sel', st.sel.has(g.dataset.iid))); overlay(); return; }
   if (dg.kind === 'resize') { const it = d.items.find(i => i.id === dg.it); if (it.key === 'a_cloud') { it.w = Math.max(40, (dg.w0 || 160) + (p[0] - dg.p0[0]) * 2); it.h = Math.max(30, (dg.h0 || 90) + (p[1] - dg.p0[1]) * 2); } else { const b = S.bbox(Object.assign({}, it, {s:dg.s0})), base = Math.max(b.w, b.h) / 2, dist = Math.max(p[0] - it.x, p[1] - it.y); it.s = Math.round(Math.min(4, Math.max(.4, dg.s0 * dist / base)) * 10) / 10; }
@@ -331,7 +384,17 @@ function up(e) {
     st.doc.items.forEach(it => { if (it.x > X0 && it.x < X1 && it.y > Y0 && it.y < Y1) st.sel.add(it.id); }); st.doc.lines.forEach(l => { if (l.pts.every(q => q[0] > X0 && q[0] < X1 && q[1] > Y0 && q[1] < Y1)) st.sel.add(l.id); }); redraw(); side(); return; }
   if (dg.kind === 'box') { overlay(); return; }
   if (['move', 'resize', 'vertex', 'segment', 'endpoint'].includes(dg.kind)) {
-    if (dg.kind === 'endpoint') { const l = st.doc.lines.find(x => x.id === dg.l); if (dg.tgt) { l[dg.i === 0 ? 'a' : 'b'] = dg.tgt.end; l.pts[dg.i] = dg.tgt.pt; } }
+    const d = st.doc;
+    if (dg.kind === 'endpoint') { const l = d.lines.find(x => x.id === dg.l), w = dg.i === 0 ? 'a' : 'b';
+      if (dg.tgt) { l[w] = dg.tgt.end; l.pts[dg.i] = dg.tgt.pt; }
+      if (dg.moved && d.config.ortho) { if (l.auto || l.pts.length <= 3) { l.auto = true; S.autoRoute(d, l); } else rerouteEnd(l, w); } }
+    if ((dg.kind === 'vertex' || dg.kind === 'segment') && dg.moved) { const l = d.lines.find(x => x.id === dg.l); if (l) l.auto = false; }   // shaped by hand from now on
+    if (dg.kind === 'resize' && dg.moved) { const it = d.items.find(i => i.id === dg.it); if (it) snapItem(it); }
+    if (dg.kind === 'move' && dg.moved && dg.orig.length === 1) {
+      /* a lone, unconnected inline symbol dropped onto a pipe goes into it */
+      const it = d.items.find(i => i.id === dg.primary), ports = S.inlinePorts(it);
+      if (ports && !d.lines.some(l => l.a?.id === it.id || l.b?.id === it.id)) { const [w, e] = ports.map(q => S.toWorld(it, q.px, q.py)), hit = S.pipeNear(d, [(w[0] + e[0]) / 2, (w[1] + e[1]) / 2], pickR() * 1.4); if (hit && S.insertInline(d, it, hit, d.config.snap)) msg(`${S.catOf(it).name} inserted into the line: the line is split and both parts are connected.`); }
+    }
     if (dg.moved) { st.hist.push(dg.before); st.fut = []; after({keepSide:false}); } else redraw();
   }
 }
@@ -357,7 +420,8 @@ const fld = (label, html, help = '') => `<div class="st-f"><label>${label}</labe
 const inp = (k, v, attrs = '') => `<input data-k="${k}" value="${esc(v ?? '')}" ${attrs}>`;
 const sel = (k, v, opts) => `<select data-k="${k}">${opts.map(o => `<option value="${esc(o[0])}" ${String(o[0]) === String(v ?? '') ? 'selected' : ''}>${esc(o[1])}</option>`).join('')}</select>`;
 function side() {
-  if (!st) return; const body = A.$('.st-sidebody', st.root);
+  /* a fresh panel element each time, so the handlers bound below are the only ones (they act on the current selection) */
+  if (!st) return; const old = A.$('.st-sidebody', st.root), body = old.cloneNode(false); old.replaceWith(body);
   if (st.side === 'checks') { body.innerHTML = checksHTML(); return; }
   if (st.side === 'settings') { body.innerHTML = settingsHTML(); bindSettings(body); return; }
   body.innerHTML = propsHTML(); bindProps(body);
@@ -366,7 +430,7 @@ function propsHTML() {
   const d = st.doc, {items, lines} = selected();
   if (!items.length && !lines.length) { const r = S.registers(d); return `<h2>Drawing</h2><p class="small">${esc(d.meta.number)} rev ${esc(d.meta.rev)} · ${esc((D.studioConventions[d.config.convention] || {}).name || '')}</p>
     <dl class="st-sum"><dt>Symbols</dt><dd>${d.items.length}</dd><dt>Lines</dt><dd>${d.lines.length}</dd><dt>Instruments (index)</dt><dd>${r.inst.length}</dd><dt>Pipe lines (line list)</dt><dd>${r.lines.length}</dd><dt>Equipment</dt><dd>${r.equip.length}</dd><dt>Legend entries</dt><dd>${d.legend.length}</dd></dl>
-    <h3>How to</h3><ul class="small st-help"><li><b>Place:</b> drag from the library, or click a symbol then click the sheet (Shift keeps placing).</li><li><b>Connect:</b> Line tool (L), choose the line type, click a connection point, add bends, finish on another point, symbol or line (a tee dot is drawn).</li><li><b>Edit:</b> drag symbols (lines follow), drag line handles, drag a middle segment to reroute. R rotates, F mirrors, arrows nudge.</li><li><b>Undo/redo:</b> Ctrl+Z / Ctrl+Y. <b>Copy/paste:</b> Ctrl+C / Ctrl+V renumbers tags.</li><li><b>Registers</b> update from the drawing; <b>Checks</b> run after every change.</li></ul><div class="note warn caution small" role="note"><b>Drafts for training and personal use.</b> The rule checks are aids, not proof of compliance with any standard. A drawing used on a real project must be checked and approved by competent engineers under that project's procedures. <a href="#about">Read the full disclaimer</a>.</div>`; }
+    <h3>How to</h3><ul class="small st-help"><li><b>Place:</b> drag from the library, or click a symbol then click the sheet (Shift keeps placing).</li><li><b>Connect:</b> Line tool (L), choose the line type, click a connection point, then another point, a symbol's outline or a line (a tee dot is drawn). A line drawn point to point is routed for you and re-routes when the symbols it joins move; click bends on the way to shape it yourself. Control valves take a signal on top of the actuator.</li><li><b>Insert:</b> drop a valve or fitting on a pipe to put it in the line. Delete it and the pipe joins up again.</li><li><b>Edit:</b> drag symbols (lines follow), drag line handles, drag a middle segment to reroute. R rotates, F mirrors, arrows nudge.</li><li><b>Undo/redo:</b> Ctrl+Z / Ctrl+Y. <b>Copy/paste:</b> Ctrl+C / Ctrl+V renumbers tags.</li><li><b>Registers</b> update from the drawing; <b>Checks</b> run after every change.</li></ul><div class="note warn caution small" role="note"><b>Drafts for training and personal use.</b> The rule checks are aids, not proof of compliance with any standard. A drawing used on a real project must be checked and approved by competent engineers under that project's procedures. <a href="#about">Read the full disclaimer</a>.</div>`; }
   if (items.length + lines.length > 1) return `<h2>${items.length + lines.length} selected</h2><p class="small">${items.length} symbols, ${lines.length} lines.</p>
     <div class="st-btns"><button type="button" class="btn ghost sm" data-al="left">Align left</button><button type="button" class="btn ghost sm" data-al="top">Align top</button><button type="button" class="btn ghost sm" data-al="hc">Same centre line (horizontal)</button><button type="button" class="btn ghost sm" data-al="vc">Same centre line (vertical)</button><button type="button" class="btn ghost sm" data-al="dh">Distribute horizontally</button><button type="button" class="btn ghost sm" data-al="dv">Distribute vertically</button></div>
     <p class="small">Equal spacing follows the reference best practice of consistent spacing on a grid.</p>`;
@@ -398,7 +462,7 @@ function itemProps(it) {
   if (it.key !== 'a_cloud') h += fld('Description', inp('desc', it.desc) + (letters ? `<button type="button" class="btn ghost sm" data-do="descfromtag">Use the tag meaning</button>` : ''));
   h += `<div class="st-row">${fld('X', inp('x', Math.round(it.x), 'type="number" step="10"'))}${fld('Y', inp('y', Math.round(it.y), 'type="number" step="10"'))}${S.isInst(it) || it.key === 'a_text' ? '' : fld('Rotation', sel('rot', it.rot || 0, [[0, '0°'], [90, '90°'], [180, '180°'], [270, '270°']]))}</div>`;
   if (it.key !== 'a_cloud') h += fld(`Size ×${(it.s || 1).toFixed(1)}`, `<input type="range" data-k="s" min="0.4" max="4" step="0.1" value="${it.s || 1}">`);
-  if (!S.isInst(it) && role !== 'annotation') h += `<div class="st-row">${fld('Tag position', sel('tagPos', it.tagPos || (role === 'equipment' ? 'below' : 'above'), [['above', 'Above'], ['below', 'Below'], ['left', 'Left'], ['right', 'Right']]))}<label class="st-chk"><input type="checkbox" data-k="flip" ${it.flip ? 'checked' : ''}> Mirrored</label></div>`;
+  if (!S.isInst(it) && role !== 'annotation') h += `<div class="st-row">${fld('Tag position', sel('tagPos', it.tagPos || '', [['', 'Automatic (clear of lines)'], ['above', 'Above'], ['below', 'Below'], ['left', 'Left'], ['right', 'Right']]))}<label class="st-chk"><input type="checkbox" data-k="flip" ${it.flip ? 'checked' : ''}> Mirrored</label></div>`;
   const key = S.isInst(it) ? `inst:${it.inst.shape}:${it.inst.loc}` : it.key;
   if (role !== 'annotation') h += `<label class="st-chk"><input type="checkbox" data-do="legend" ${st.doc.legend.includes(key) ? 'checked' : ''}> Included in the project legend</label>`;
   const conn = d.lines.filter(l => l.a?.id === it.id || l.b?.id === it.id); if (conn.length) h += `<h3>Connections</h3><ul class="small st-conn">${conn.map(l => `<li><button type="button" class="elink" data-goline="${l.id}">${esc(LT[l.type].name)}${LT[l.type].cat === 'pipe' && l.type !== 'procconn' ? ' ' + esc(S.lineNumber(d, l)) : l.cable ? ' ' + esc(l.cable) : ''}</button> → ${esc(S.endTag(d, l.a?.id === it.id ? l.b : l.a))}</li>`).join('')}</ul>`;
@@ -426,7 +490,8 @@ function lineProps(l) {
   } else h += `<p class="small">Instrument process connections carry no line number.</p>`;
   const fwd = l.arrow !== 'start';
   h += `<dl class="st-sum"><dt>${cat === 'signal' ? 'Source' : 'From'}</dt><dd>${esc(S.endTag(d, fwd ? l.a : l.b))}</dd><dt>${cat === 'signal' ? 'Destination' : 'To'}</dt><dd>${esc(S.endTag(d, fwd ? l.b : l.a))}</dd><dt>Vertices</dt><dd>${l.pts.length}</dd></dl>`;
-  h += `<div class="st-btns"><button type="button" class="btn ghost sm" data-do="reverse">Reverse direction</button><button type="button" class="btn ghost sm" data-do="tidy">Tidy to right angles</button><button type="button" class="btn ghost sm" data-do="legendline">${d.legend.includes('line:' + l.type) ? 'Remove type from legend' : 'Add type to legend'}</button></div>`;
+  h += `<p class="small">${l.auto ? 'Routed automatically: it re-routes when the symbols it joins move.' : 'Shaped by hand: its bends stay where you put them.'}</p>`;
+  h += `<div class="st-btns"><button type="button" class="btn ghost sm" data-do="reverse">Reverse direction</button>${l.auto ? '' : '<button type="button" class="btn ghost sm" data-do="autoroute">Route automatically</button>'}<button type="button" class="btn ghost sm" data-do="tidy">Tidy to right angles</button><button type="button" class="btn ghost sm" data-do="legendline">${d.legend.includes('line:' + l.type) ? 'Remove type from legend' : 'Add type to legend'}</button></div>`;
   return h;
 }
 function setPath(o, path, v) { const ks = path.split('.'); let x = o; ks.slice(0, -1).forEach(k => { x[k] = x[k] || {}; x = x[k]; }); x[ks[ks.length - 1]] = v; }
@@ -440,7 +505,7 @@ function bindProps(body) {
     if (/letters$/.test(k)) v = String(v).toUpperCase().replace(/[^A-Z]/g, '');
     if (['x', 'y', 'w', 'h', 's', 'rot'].includes(k)) v = +v;
     if (k === 'failpos') { mut(() => it.key = it.key.replace(/_f(FC|FO|FL)$/, '_f' + v)); return; }
-    mut(() => { if (it) setPath(it, k, v); if (l) { setPath(l, k, v); if (k.startsWith('des.')) st.lastDes[l.type] = Object.assign({}, l.des); if (k === 'type') { const cat = LT[v].cat; if (cat === 'signal') { l.arrow = l.arrow && l.arrow !== 'none' ? l.arrow : 'end'; } else if (v !== 'procconn' && !l.des?.seq) l.des = {size:'2', fluid:d.config.codes.fluid[0][0], class:d.config.codes.cls[0][0], ins:'', seq:S.nextSeq(d, v)}; } } });
+    mut(() => { if (it) { setPath(it, k, v); if (['rot', 's', 'flip'].includes(k)) snapItem(it); } if (l) { setPath(l, k, v); if (k.startsWith('des.')) st.lastDes[l.type] = Object.assign({}, l.des); if (k === 'type') { const cat = LT[v].cat; if (cat === 'signal') { l.arrow = l.arrow && l.arrow !== 'none' ? l.arrow : 'end'; } else if (v !== 'procconn' && !l.des?.seq) l.des = {size:'2', fluid:d.config.codes.fluid[0][0], class:d.config.codes.cls[0][0], ins:'', seq:S.nextSeq(d, v)}; } } });
   });
   body.addEventListener('input', e => { if (/letters$/.test(e.target.dataset.k || '')) { const v = e.target.value.toUpperCase().replace(/[^A-Z]/g, ''); const dec = v ? S.decode(v) : null; const o = A.$('.st-dec', body); if (o) o.textContent = dec ? (dec.status === 'unknown' ? 'Not recognised — check the letters' : dec.name) : ''; } });
   body.addEventListener('click', e => {
@@ -451,7 +516,8 @@ function bindProps(body) {
     if (dk === 'nexteq') mut(() => it.tag = S.nextEquipTag(d, (CAT[it.key] || {}).prefix || 'X'));
     if (dk === 'descfromtag') { const L = S.isInst(it) ? it.inst.letters : it.letters, dec = S.decode(L); if (dec.status !== 'unknown') mut(() => it.desc = dec.name); }
     if (dk === 'nextseq') mut(() => l.des.seq = S.nextSeq(d, l.type));
-    if (dk === 'reverse') mut(() => { l.pts.reverse(); [l.a, l.b] = [l.b, l.a]; });
+    if (dk === 'reverse') mut(() => S.reverseLine(d, l));
+    if (dk === 'autoroute') mut(() => { l.auto = true; S.autoRoute(d, l); });
     if (dk === 'tidy') mut(() => { const out = [l.pts[0]]; for (let i = 1; i < l.pts.length; i++) { const p = out[out.length - 1], q = l.pts[i]; if (Math.abs(p[0] - q[0]) > .5 && Math.abs(p[1] - q[1]) > .5) out.push([q[0], p[1]]); out.push(q); } l.pts = out; });
     if (dk === 'legendline') mut(() => legendToggle('line:' + l.type, !d.legend.includes('line:' + l.type)));
   });

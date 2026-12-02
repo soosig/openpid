@@ -158,7 +158,7 @@ const own = {
   x_silencer: S('0 0 48 32', `<path d="M24 30 V22"/><rect x="12" y="2" width="24" height="20" rx="3" ${PAPER}/><path d="M16 8 H32 M16 12 H32 M16 16 H32"/>`, 'Vent silencer'),
   x_samplecooler: S('0 0 48 40', `<path d="M2 6 H14 M34 6 H46"/><rect x="14" y="2" width="20" height="34" rx="4" ${PAPER}/><path d="M18 8 q6 3 12 0 t-12 6 t12 6 t-12 6 t12 6"/>`, 'Sample cooler'),
   x_mixer: S('0 0 48 24', `<path d="M2 12 H10 M38 12 H46"/><rect x="10" y="4" width="28" height="16" ${PAPER}/><path d="M10 20 L18 4 L26 20 L34 4 L38 12"/>`, 'Static mixer'),
-  x_eductor: S('0 0 48 32', `<path d="M2 10 H14 L22 14 V18 L14 22 M14 10 V22 M22 14 H26 L32 10 H46 M26 18 L32 22 H46 M24 18 V30"/>`, 'Eductor / ejector'),
+  x_eductor: S('0 0 48 32', `<path d="M2 16 H14 M14 10 L22 14 V18 L14 22 M14 10 V22 M22 14 H26 L32 10 H46 M26 18 L32 22 H46 M24 18 V30"/>`, 'Eductor / ejector'),
   x_airrel: S('0 0 48 40', `<path d="M24 38 V28"/><rect x="14" y="10" width="20" height="18" rx="4" ${PAPER}/><circle cx="24" cy="21" r="4"/><path d="M24 10 V4 M20 4 H28"/>`, 'Air release / vacuum breaker valve (float type)'),
   x_hosecon: S('0 0 48 24', `<path d="M2 12 H28 M28 5 V19 M28 7 H38 M28 17 H38 M38 5 V19"/>` + T(43, 15, 'HC', 7, 'middle'), 'Hose connection with cap or coupling'),
   x_qc: S('0 0 48 24', `<path d="M2 12 H18 M30 12 H46"/><path d="M18 5 H26 L30 12 L26 19 H18 Z" ${PAPER}/>`, 'Quick-connect coupling'),
