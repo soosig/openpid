@@ -58,6 +58,12 @@ test('Symbol details modal opens', async () => {
   expect(await page.evaluate(() => !document.querySelector<HTMLElement>('#modal')!.hidden && !!document.querySelector('.symmodal'))).toBe(true);
   await page.keyboard.press('Escape'); await page.waitForTimeout(200);
 });
+test('A modal closed straight after opening raises no error', async () => {
+  const before = errors.length;
+  await page.evaluate(() => { A.ui.modal('<p>Quick</p><button type="button">OK</button>'); A.ui.closeModal(); });
+  await page.waitForTimeout(100); // longer than the modal's delayed focus
+  expect(errors.slice(before)).toEqual([]);
+});
 test('Core equipment entry links to its full lesson', async () => {
   await go(page, 'eqtype-core-eq_pump', 400);
   await expect(page.locator(`a[href="${href('equipment-centrifugal-pump')}"]`).first()).toBeAttached();
