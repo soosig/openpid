@@ -187,4 +187,5 @@ OpenPID is a reference and learning resource, not an engineering design, verific
 
 ## Author
 
-**Talha Taimur Sahibzada**, chemical engineer (GIK Institute), with experience across the oil and gas industry and data analytics. Working towards process systems engineering.
+Chemical Engineer by professional with over an year of experience in Oil & Gas.
+
