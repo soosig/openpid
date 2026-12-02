@@ -17,7 +17,7 @@ export async function openSite(browser: Browser, opts: { width?: number; height?
 /** Navigate inside the app (no reload), as a visitor following a link would, and wait for the page to render. */
 export async function go(page: Page, route: string, settle = 250) {
   await page.evaluate(r => A.navigate(r), route);
-  await page.waitForFunction(r => document.body.dataset.route === r, route);
+  await page.waitForFunction(r => document.body.dataset.route === r && !document.querySelector('#view .loading'), route); // lazily loaded pages show "Loading…" first
   await page.waitForTimeout(settle);
 }
 

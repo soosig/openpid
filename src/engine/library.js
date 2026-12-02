@@ -181,6 +181,7 @@ const LEGCATS = (() => {
   Object.entries(DRAWIO_STENCILS || {}).forEach(([k, s]) => { if (['fittings', 'piping', 'flow_sensors', 'instruments', 'valves'].includes(s.cat)) add('draw.io ' + ({fittings:'fittings', piping:'piping items', flow_sensors:'flow sensors', instruments:'instrument examples', valves:'valves'})[s.cat], k); });
   return Object.entries(cats);
 })();
+L.legendCats = LEGCATS; // [category, symbol keys][], used by the symbol identifier
 const lg0 = V.legend;
 V.legend = () => lg0().replace(/<\/div>\s*<footer class="tblock"/, `<section class="lesson libext" id="allsym"><h2>Complete symbol library: ${LEGCATS.reduce((a, c) => a + c[1].length, 0)} entries</h2><p>Every symbol in OpenPID, grouped like the panels of a real legend sheet. Select a symbol for its explanation and its reference entry. Symbols follow common practice, the draw.io P&amp;ID stencils (Apache-2.0) and Equinor (MIT); <b>your project legend decides what a symbol means on your drawings</b>.</p>
  <div class="libbar"><label class="sr" for="lg-q">Search symbols</label><input id="lg-q" class="search" placeholder="Search: check, spectacle, cyclone, RTJ…" autocomplete="off"><label class="sr" for="lg-c">Symbol group</label><select id="lg-c" class="libsel"><option value="">All panels (${LEGCATS.length})</option>${LEGCATS.map(c => `<option>${esc(c[0])}</option>`).join('')}</select></div><p class="small libcount" aria-live="polite"></p><div class="legall"></div></section></div><footer class="tblock"`);

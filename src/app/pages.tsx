@@ -1,6 +1,6 @@
 /* Which component renders each route. Pages written in React are listed in REACT_PAGES; every other route is
    rendered by its engine (EnginePage). */
-import type { ComponentType } from 'react';
+import { lazy, Suspense, type ComponentType } from 'react';
 import { useOutletContext } from 'react-router';
 import { isRoute } from './site.ts';
 import { Home } from '../pages/Home.tsx';
@@ -11,6 +11,7 @@ import { EnginePage } from '../pages/EnginePage.tsx';
 const REACT_PAGES: Record<string, ComponentType> = {
   home: Home,
   project: Project,
+  identify: lazy(() => import('../pages/Identify.tsx')), // loaded with its image processing only when opened
 };
 
 export function PageFor({ route }: { route: string }) {
@@ -18,5 +19,5 @@ export function PageFor({ route }: { route: string }) {
   if (!isRoute(route)) return <NotFound />;
   const Page = REACT_PAGES[route];
   const key = `${route}:${renderKey}`;
-  return Page ? <Page key={key} /> : <EnginePage key={key} route={route} />;
+  return Page ? <Suspense fallback={<p className="loading">Loading…</p>}><Page key={key} /></Suspense> : <EnginePage key={key} route={route} />;
 }

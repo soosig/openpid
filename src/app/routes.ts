@@ -32,6 +32,7 @@ export const sections = (): Section[] => {
       ['drawing', 'Drawing explorer', 'Inspect a complete sample P&ID element by element, layer by layer'],
       ['decoder', 'Tag decoder', 'Read any ISA-5.1 instrument tag letter by letter'],
       ['line-numbers', 'Line number decoder', 'Read any line number: size, service, sequence, piping class, insulation'],
+      ['identify', 'Symbol identifier', 'Upload a picture of a symbol to find what it is and read its tag'],
       ['simulator', 'Control loop simulator', 'See how a loop responds to tuning, noise and upsets'],
       ['upload', 'Drawing review', 'Load an image of your own P&ID and annotate it']] },
     { id: 'libraries', label: 'Libraries', intro: 'Look up anything you meet on a drawing.', items: [
@@ -62,7 +63,7 @@ const PAGE_TITLES: Record<string, string> = {
   home: 'Home', project: 'About the project', dashboard: 'My progress', modules: 'Learning path', equipment: 'Equipment library',
   valves: 'Valve library', 'field-guide': 'Field guide: edge cases and incident lessons', studio: 'Drafting studio', drawing: 'Drawing explorer',
   walkthrough: 'Guided walkthrough', findit: 'Find-it drills', simulator: 'Control loop simulator', decoder: 'Tag decoder',
-  'line-numbers': 'Line number decoder', mentor: 'Engineering assistant', assessments: 'Self-checks', progress: 'Achievements',
+  'line-numbers': 'Line number decoder', identify: 'Symbol identifier', mentor: 'Engineering assistant', assessments: 'Self-checks', progress: 'Achievements',
   piping: 'Piping and ASME reference', abbreviations: 'P&ID abbreviations', glossary: 'Glossary', 'drafting-reference': 'Drafting standards',
   legend: 'Engineering legend', upload: 'Drawing review', credits: 'Sources and licences', preferences: 'Settings', about: 'Disclaimer and terms of use',
   privacy: 'Privacy', architecture: 'How it is built', final: 'Final assessment',

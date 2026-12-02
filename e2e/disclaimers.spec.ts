@@ -12,7 +12,7 @@ test('The disclaimer page covers safety systems, standards, warranty and liabili
 });
 
 test('Tools and references show a caution that links to the disclaimer', async ({ page }) => {
-  const expected: [string, string][] = [['decoder', 'ISA-5.1'], ['simulator', 'Teaching model'], ['mentor', 'incomplete or wrong'], ['upload', 'Automated readings'],
+  const expected: [string, string][] = [['decoder', 'ISA-5.1'], ['simulator', 'Teaching model'], ['mentor', 'incomplete or wrong'], ['upload', 'Automated readings'], ['identify', 'usually drawn'],
     ['equipment', 'Typical, not project-specific'], ['vtype-gate', 'Typical, not project-specific'], ['equipment-centrifugal-pump', 'Typical, not project-specific'],
     ['vtype-psv-pilot', 'Safety devices'], ['valve-srv', 'Safety devices'], ['modules', 'Learning, not certification'], ['glossary', 'Plain-language']];
   for (const [r, text] of expected) {

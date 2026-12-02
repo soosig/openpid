@@ -10,6 +10,7 @@ OpenPID lets you:
 
 - draft P&IDs with tag and line-number checks
 - decode any ISA-5.1 instrument tag or line number
+- identify a symbol from a picture, and read the tag in an instrument bubble
 - take apart a complete sample drawing
 - look up 322 equipment types, 95 valve designs, 56 piping standards and the design-review lessons behind them
 
@@ -44,6 +45,10 @@ Free drafting tools that understand P&ID conventions are rare. OpenPID brings th
   - It detects which of several common formats is in use, and you can also define your own.
   - It flags codes it does not know instead of guessing.
   - It explains where published numbering practices disagree.
+- **Symbol identifier**: upload, drop or paste a picture of a symbol (or the first page of a PDF), drag a box around one symbol, and see the closest matches from the site's 815 reference shapes, with links to their legend and library entries.
+  - Turned and mirrored symbols are matched; pipes and tag text around the symbol are ignored.
+  - Text inside an instrument bubble is read with Tesseract.js and handed to the tag decoder, for example `FIC 101` → flow indicating controller.
+  - Everything runs in your browser: pictures are never uploaded, and the recognition model is served from the site itself.
 - **Control loop simulator** and **drawing review** for images and PDFs of your own P&IDs, opened on your device only.
 
 ### Reference
@@ -75,7 +80,7 @@ A structured learning path for engineers new to P&IDs: eight modules, a guided w
   - The site shell (header, menus, breadcrumbs, search, assistant drawer, "On this page" rail) and the home and project pages are React components in strict TypeScript.
   - The drafting studio, drawing explorer, simulator, decoders, libraries and learning path are ES modules that render SVG and HTML directly. React mounts them through one component (`EnginePage`) and talks to them through a typed interface (`src/engine/types.ts`).
 - **Real addresses for every page.**
-  - React Router gives each of the 482 pages its own URL, such as `/piping` or `/eqtype-core-eq_pump`.
+  - React Router gives each of the 483 pages its own URL, such as `/piping` or `/eqtype-core-eq_pump`.
   - At build time every page is also written out as its own HTML file with its own title, description and canonical link, so addresses work when opened directly, return a normal status and preview properly when shared. A sitemap lists them all.
   - Links inside engine pages are given their real addresses as they render, and addresses from the earlier hash-based version (`#piping`) still lead to the right page.
 - **One source of truth.** Equipment, valves, fittings, standards and field-guide topics live in `src/data/`, typed in `src/data/types.ts`. The same data feeds the pages, the symbol legend, the site search and the assistant's index.
@@ -86,7 +91,11 @@ A structured learning path for engineers new to P&IDs: eight modules, a guided w
   - A document model of symbols, ports and attached line ends, with undo history, rule checks and registers.
   - Every export format is written directly in the browser.
   - The DXF R12 output was checked with the `ezdxf` library.
-- **Privacy by construction.** Typefaces (IBM Plex, via Fontsource) and libraries are bundled, so pages make no requests to third parties. PDF.js loads only when a PDF is opened for review.
+- **Privacy by construction.** Typefaces (IBM Plex, via Fontsource) and libraries are bundled, so pages make no requests to third parties. PDF.js and the text-recognition files load only when they are needed.
+- **Symbol identifier.**
+  - The picture is thresholded, pipes off the edges and nearby tag text are removed, and the symbol is thinned to a one-pixel outline on an 80 × 80 grid.
+  - That outline is compared with precomputed outlines of every reference symbol (`public/identify/shapes.json`, written by `scripts/identify-shapes.ts`) by chamfer distance in eight orientations.
+  - Marks inside an instrument bubble are matched separately and read by Tesseract.js in a web worker; letter and digit look-alikes are corrected by their position in the tag.
 - **Accessibility.** Keyboard navigation throughout, visible focus, reduced-motion support, labelled filters, keyboard-scrollable tables and layouts tested down to phone width.
 
 ```
@@ -95,13 +104,15 @@ src/
   config.ts            site name, author and links (edit this)
   app/                 router, layout, route catalogue, site search, shared behaviours
   components/          header and menus, mobile menu, breadcrumbs, search, assistant drawer, rail, footer
-  pages/               Home, Project, NotFound, and EnginePage for engine-rendered pages
+  pages/               Home, Project, Identify, NotFound, and EnginePage for engine-rendered pages
+  identify/            symbol identifier: picture loading, image clean-up, shape matching, tag reading
   engine/              studio, drawing explorer, simulator, decoders, assistant, libraries, field guide, symbols
   data/                equipment, valves, piping reference, abbreviations, field guide, sample drawing, types
   styles/app.css       all styles
 scripts/prerender.ts   per-page HTML, 404 page and sitemap, run by the build
+scripts/identify-shapes.ts  reference outlines for the symbol identifier (npm run identify:shapes)
 e2e/                   Playwright end-to-end tests
-public/                favicon, screenshots, third-party licence texts
+public/                favicon, screenshots, identifier reference shapes, third-party licence texts
 tools/                 draw.io stencil converter
 ```
 
@@ -114,20 +125,22 @@ npm ci
 npm run dev        # development server at http://localhost:5173/openpid/
 npm run build      # type-check and build the static site into dist/
 npm run preview    # serve dist/ at http://localhost:4173/openpid/, answering like GitHub Pages
+npm run identify:shapes   # after adding or changing symbols: rebuild the identifier's reference shapes (uses Playwright's Chromium)
 ```
 
 ## Tests
 
-**329 automated checks** run on every push:
+**377 automated checks** run on every push:
 
-- **295 Playwright tests** drive Chromium through the built site:
+- **311 Playwright tests** drive Chromium through the built site:
   - the drawing explorer, walkthrough, drills, simulator and the full learning path
   - the drafting studio and every export format
+  - the symbol identifier: examples, uploads, PDF pages, box selection, tag reading, up-to-date reference shapes, and accuracy guards on distorted renders and crops of the sample drawing
   - the libraries, piping reference, legend and field guide
   - navigation, menus, search and its hand-offs to the decoders
   - real page addresses, old addresses, shared decoder links, 404 handling, no third-party requests and on-demand PDF.js
   - regression checks for fixed accuracy and accessibility issues (ISA-5.1 readings, incident facts, PDF page sizes, keyboard access, labels)
-- **34 Vitest unit tests** cover the tag and line number decoders, the route catalogue and the integrity of the reference data.
+- **66 Vitest unit tests** cover the tag and line number decoders, the route catalogue, the integrity of the reference data, and the identifier's image processing and tag parsing.
 
 ```bash
 npm run lint       # Oxlint
@@ -159,7 +172,7 @@ Empty links are hidden. Live AI answers for the assistant are optional. They nee
 - **Third-party symbols:**
   - draw.io / diagrams.net P&ID stencils, © JGraph Ltd, Apache-2.0 (`public/licenses/drawio-Apache-2.0.txt`)
   - Equinor engineering symbols, MIT (`public/licenses/equinor-MIT.txt`)
-- **Bundled libraries and fonts:** React, React DOM and React Router (MIT), PDF.js (Apache-2.0) and IBM Plex via Fontsource (SIL Open Font License 1.1). The build collects their licence texts into `licenses/third-party.txt` on the site.
+- **Bundled libraries and fonts:** React, React DOM and React Router (MIT), PDF.js (Apache-2.0), Tesseract.js and tesseract.js-core (Apache-2.0) with the English model from tessdata_best (Apache-2.0), and IBM Plex via Fontsource (SIL Open Font License 1.1). The build collects their licence texts into `licenses/third-party.txt` on the site.
 
 ## Disclaimer
 

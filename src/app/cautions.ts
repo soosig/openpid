@@ -32,6 +32,8 @@ export function cautionFor(r: string): string | null {
       return box('Answers can be incomplete or wrong.', 'Check them against the pages they cite and your project documents. Never use the assistant for live plant operation, emergencies or safety decisions.');
     case 'upload':
       return box('Automated readings can be wrong.', 'Any explanation of your drawing is generated automatically and may misread symbols, tags or line numbers. The original drawing and its legend always take precedence.');
+    case 'identify':
+      return box('A match shows how a symbol is usually drawn.', 'Symbols differ between companies and projects: the legend sheet of the drawing set defines what a symbol means on those drawings. Check a match against it before relying on it.');
     case 'glossary':
       return box('Plain-language definitions.', 'They explain how terms are used on P&IDs; they are not the formal definitions of any standard or regulation.');
     case 'modules': case 'assessments': case 'dashboard': case 'progress': case 'final':

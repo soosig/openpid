@@ -209,7 +209,7 @@ test('Phone: menu link navigates and closes the menu', async () => {
 });
 test('Phone: no sideways scrolling on main pages', async () => {
   const wide: string[] = [];
-  for (const r of ['home', 'modules', 'equipment', 'valves', 'piping', 'field-guide', 'legend', 'dashboard', 'module-1', 'vtype-gate', 'decoder', 'glossary', 'line-numbers', 'project']) {
+  for (const r of ['home', 'modules', 'equipment', 'valves', 'piping', 'field-guide', 'legend', 'dashboard', 'module-1', 'vtype-gate', 'decoder', 'identify', 'glossary', 'line-numbers', 'project']) {
     await go(page, r, 300);
     if (await E(() => document.documentElement.scrollWidth > innerWidth + 1)) wide.push(r);
   }
