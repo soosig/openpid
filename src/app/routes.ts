@@ -64,7 +64,7 @@ const PAGE_TITLES: Record<string, string> = {
   walkthrough: 'Guided walkthrough', findit: 'Find-it drills', simulator: 'Control loop simulator', decoder: 'Tag decoder',
   'line-numbers': 'Line number decoder', mentor: 'Engineering assistant', assessments: 'Self-checks', progress: 'Achievements',
   piping: 'Piping and ASME reference', abbreviations: 'P&ID abbreviations', glossary: 'Glossary', 'drafting-reference': 'Drafting standards',
-  legend: 'Engineering legend', upload: 'Drawing review', credits: 'Sources and licences', preferences: 'Settings', about: 'Disclaimer',
+  legend: 'Engineering legend', upload: 'Drawing review', credits: 'Sources and licences', preferences: 'Settings', about: 'Disclaimer and terms of use',
   privacy: 'Privacy', architecture: 'How it is built', final: 'Final assessment',
 };
 

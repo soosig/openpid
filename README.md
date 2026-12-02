@@ -118,9 +118,9 @@ npm run preview    # serve dist/ at http://localhost:4173/openpid/, answering li
 
 ## Tests
 
-**324 automated checks** run on every push:
+**329 automated checks** run on every push:
 
-- **290 Playwright tests** drive Chromium through the built site:
+- **295 Playwright tests** drive Chromium through the built site:
   - the drawing explorer, walkthrough, drills, simulator and the full learning path
   - the drafting studio and every export format
   - the libraries, piping reference, legend and field guide
@@ -161,7 +161,9 @@ Empty links are hidden. Live AI answers for the assistant are optional. They nee
   - Equinor engineering symbols, MIT (`public/licenses/equinor-MIT.txt`)
 - **Bundled libraries and fonts:** React, React DOM and React Router (MIT), PDF.js (Apache-2.0) and IBM Plex via Fontsource (SIL Open Font License 1.1). The build collects their licence texts into `licenses/third-party.txt` on the site.
 
-OpenPID is a reference and learning resource, not an engineering design or certification system. Sample drawings use invented data and are not for construction or operation; a project's own standards and legend always govern.
+## Disclaimer
+
+OpenPID is a reference and learning resource, not an engineering design, verification or certification system, and it is provided as is, without warranty. Sample drawings use invented data and are not for construction or operation; a project's own standards, legend and procedures always govern. Protective systems (relief valves, shutdown systems, interlocks, isolations) are changed only under approved procedures by competent engineers, and the site never gives instructions to bypass or defeat them. Standard names are trademarks of their owners; OpenPID is not affiliated with them. The full terms are on the site's [Disclaimer and terms of use](https://soosig.github.io/openpid/about) page.
 
 ## Roadmap
 

@@ -56,6 +56,7 @@ export function Layout() {
     document.title = route === 'home' ? `${config.site.name}: ${config.site.tagline}` : `${title} · ${config.site.name}`;
     document.body.dataset.route = route;
     ui.closeMenus();
+    if (document.getElementById('modal')?.hidden === false) engine.ui.closeModal(); // a link in a dialog opened another page
     engine.setCtx({ route, routeTitle: title, module: route.startsWith('module-') ? title.replace(/^Module \d+: /, '') : null, lesson: null, element: null, step: null, quiz: null, tag: route === 'decoder' ? 'LSHH-305' : null });
     if (!['home', 'dashboard', 'preferences', 'privacy', 'about', 'credits', 'architecture'].includes(route) && isRoute(route)) engine.store.update(s => { s.last = route; });
     const anchor = decodeURIComponent(location.hash.replace(/^#/, '')) || site.goAnchor;

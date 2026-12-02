@@ -5,7 +5,7 @@ import { Sheet } from '../components/Sheet.tsx';
 import { profileLinks } from '../components/Footer.tsx';
 
 /** Automated checks: Playwright end-to-end tests in e2e/ and Vitest unit tests in src/ (kept in step with the suites). */
-export const E2E_TESTS = 291, UNIT_TESTS = 34, TESTS = E2E_TESTS + UNIT_TESTS;
+export const E2E_TESTS = 295, UNIT_TESTS = 34, TESTS = E2E_TESTS + UNIT_TESTS;
 
 export function Project() {
   const c = counts(), si = config.site, au = config.author, L = profileLinks();

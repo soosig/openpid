@@ -7,6 +7,7 @@ import { engine, D } from '../engine/index.ts';
 import type { EnginePage as EnginePageType } from '../engine/index.ts';
 import { site } from '../app/site.ts';
 import { syncRailSpace } from '../app/rail.ts';
+import { cautionFor } from '../app/cautions.ts';
 
 type View = (...a: unknown[]) => unknown;
 const V = engine.views as unknown as Record<string, View>;
@@ -34,6 +35,15 @@ export function resolveEnginePage(r: string): EnginePageType | null {
   return null;
 }
 
+/** Place a page's caution under its heading: after the page header, or before the first section on detail pages, or above the previous/next links on lesson pages. */
+function withCaution(html: string, caution: string | null) {
+  if (!caution) return html;
+  const h = html.indexOf('</header>');
+  if (h >= 0) return html.slice(0, h + 9) + caution + html.slice(h + 9);
+  const at = [html.indexOf('<section'), html.indexOf('<nav class="pn"')].find(x => x >= 0) ?? -1;
+  return at >= 0 ? html.slice(0, at) + caution + html.slice(at) : html;
+}
+
 export function EnginePage({ route }: { route: string }) {
   const ref = useRef<HTMLDivElement>(null);
   const { search } = useLocation();
@@ -44,7 +54,7 @@ export function EnginePage({ route }: { route: string }) {
     const params = new URLSearchParams(search);
     if (route === 'line-numbers' && !site.lineNo && params.get('line')) site.lineNo = params.get('line');
     const tag = route === 'decoder' ? site.decodeTag ?? params.get('tag') : null;
-    el.innerHTML = page.html;
+    el.innerHTML = withCaution(page.html, cautionFor(route));
     syncRailSpace(route);
     page.init?.(el);
     if (tag) {

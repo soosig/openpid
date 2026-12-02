@@ -26,7 +26,8 @@ export function Footer({ hidden }: { hidden?: boolean }) {
         ))}
         <div><p className="foot-h">Project</p><ul>{ABOUT.map(a => <li key={a[0]}><Link to={pathOf(a[0])}>{a[1]}</Link></li>)}</ul></div>
       </div>
-      <div className="foot-base"><p>Reference and educational use only. Sample drawings are not for construction or operation; your project's standards and legend always govern. Third-party symbols: draw.io P&amp;ID stencils (Apache-2.0), Equinor engineering symbols (MIT).</p></div>
+      <div className="foot-base"><p><b>Reference and educational use only.</b> Provided as is, without warranty; it may contain errors. Not for design, construction or operation: your project's standards, legend and procedures always govern, and protective systems are changed only under approved procedures. <Link to={pathOf('about')}>Disclaimer and terms of use</Link>.</p>
+        <p>Third-party symbols: draw.io P&amp;ID stencils (Apache-2.0), Equinor engineering symbols (MIT). Standard names are trademarks of their owners; OpenPID is not affiliated with them.</p></div>
     </footer>
   );
 }
