@@ -88,7 +88,7 @@ function sample() {
   const ln = (type, a, b, des = {}, extra = {}, route = null) => { const pa = S.endPoint(d, a), pb = S.endPoint(d, b); const pts = route === 'vh' ? [pa, [pa[0], pb[1]], pb] : route === 'hv' ? [pa, [pb[0], pa[1]], pb] : [pa, pb];
     const l = Object.assign({id:S.uid('l_'), type, pts, a, b, arrow:LT[type].cat === 'signal' ? 'end' : 'none', des, showLabel:LT[type].cat === 'pipe' && type !== 'procconn', cable:'', props:{}}, extra); d.lines.push(l); return l; };
   const k = 42 / 48;
-  const tk = it('tank', 200, 330, {tag:'TK-101', desc:'Feed tank'});
+  const tk = it('tank', 200, 330, {tag:'TK-101', desc:'Feed tank', tagPos:'above'});
   const sv = it('v_gate_hw', 320, 520 - 12 * k, {untagged:true}), ys = it('ystrainer', 400, 520 + 7 * k, {desc:'Pump suction strainer'}), p = it('eq_pump', 480, 527, {tag:'P-101', desc:'Transfer pump'});
   const ck = it('v_check_none', 600, 400 - 12 * k, {untagged:true}), dv = it('v_gate_hw', 680, 400 - 12 * k, {untagged:true}), fe = it('x_orifice', 780, 400, {letters:'FE', loop:'101', desc:'Orifice plate'});
   const fv = it('v_globe_diaph_fFC', 920, 400 - 7 * k, {letters:'FV', loop:'101', desc:'Transfer flow control valve'}), op = it('l_offpage', 1130, 400, {tag:'TO PID-STUDIO-002', desc:'Continuation', tagPos:'above'});
@@ -102,8 +102,8 @@ function sample() {
   ln('process', port(fe, 'E'), port(fv, 'W'), dd, {showLabel:false}); ln('process', port(fv, 'E'), port(op, 'W'), dd, {flowArrow:true});
   ln('procconn', {id:fe.id, px:24, py:2}, port(ft, 'S'));
   ln('electric', port(ft, 'N'), port(fic, 'W'), {}, {cable:'C-101A'}, 'vh'); ln('electric', port(fic, 'S'), {id:fv.id, px:24, py:9}, {}, {cable:'C-101B'});
-  ln('procconn', {id:tk.id, px:120, py:60}, port(lt, 'W')); ln('electric', port(lt, 'N'), port(li, 'S'), {}, {cable:'C-102'});
-  ln('procconn', {id:tk.id, px:0, py:30}, port(lsh, 'E'));
+  ln('procconn', {id:tk.id, px:110, py:55 + (334 - 330) * 120 / 110}, port(lt, 'W')); ln('electric', port(lt, 'N'), port(li, 'S'), {}, {cable:'C-102'});
+  ln('procconn', {id:tk.id, px:10, py:55 + (311 - 330) * 120 / 110}, port(lsh, 'E'));
   S.resolve(d);
   const seg = S.segs(dl.pts).findIndex(([a, b]) => Math.abs(a[0] - b[0]) < .5), A0 = dl.pts[seg], B0 = dl.pts[seg + 1];
   const t = (440 - A0[1]) / (B0[1] - A0[1]); d.lines.push({id:S.uid('l_'), type:'procconn', pts:[[A0[0], 440], S.endPoint(d, port(pi, 'W'))], a:{line:dl.id, seg, t}, b:port(pi, 'W'), arrow:'none', des:{}, showLabel:false, cable:'', props:{}});

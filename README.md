@@ -130,11 +130,12 @@ npm run identify:shapes   # after adding or changing symbols: rebuild the identi
 
 ## Tests
 
-**377 automated checks** run on every push:
+**381 automated checks** run on every push:
 
-- **311 Playwright tests** drive Chromium through the built site:
+- **315 Playwright tests** drive Chromium through the built site:
   - the drawing explorer, walkthrough, drills, simulator and the full learning path
   - the drafting studio and every export format
+  - pipe and signal connections on the home, practice and studio sample drawings (no line stops short of its equipment)
   - the symbol identifier: examples, uploads, PDF pages, box selection, tag reading, up-to-date reference shapes, and accuracy guards on distorted renders and crops of the sample drawing
   - the libraries, piping reference, legend and field guide
   - navigation, menus, search and its hand-offs to the decoders

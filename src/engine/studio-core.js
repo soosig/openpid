@@ -39,6 +39,15 @@ S.migrate = p => {
   out.items = p.items.filter(i => i && i.key && (CAT[i.key] || i.key.startsWith('inst') || SYMGEN(i.key))).map(i => Object.assign({rot:0, s:1, flip:false, tag:'', desc:''}, i));
   out.lines = p.lines.filter(l => l && Array.isArray(l.pts) && l.pts.length >= 2).map(l => Object.assign({type:'process', arrow:'none', des:{}, showLabel:true, cable:'', props:{}}, l));
   if (!Array.isArray(out.legend)) out.legend = []; if (!Array.isArray(out.notes)) out.notes = d.notes; if (!Array.isArray(out.revisions)) out.revisions = d.revisions;
+  /* Equipment used to connect at the edges of the symbol's box rather than its outline. Ends saved on one of those old
+     points move to the port of the same name, so older drawings no longer show pipes stopping short. */
+  const byId = Object.fromEntries(out.items.map(i => [i.id, i]));
+  for (const l of out.lines) for (const end of [l.a, l.b]) {
+    const it = end && end.id && byId[end.id]; if (!it || isInst(it) || !Array.isArray(CAT[it.key]?.ports)) continue;
+    const [vx, vy, vw, vh] = vbOf(it.key), old = {W:[vx, vy + vh / 2], E:[vx + vw, vy + vh / 2], N:[vx + vw / 2, vy], S:[vx + vw / 2, vy + vh]};
+    const n = Object.keys(old).find(k => Math.abs(old[k][0] - end.px) < .01 && Math.abs(old[k][1] - end.py) < .01), q = n && S.ports(it).find(x => x.n === n);
+    if (q && (q.px !== end.px || q.py !== end.py)) { end.px = q.px; end.py = q.py; }
+  }
   return out;
 };
 

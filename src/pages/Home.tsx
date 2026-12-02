@@ -31,19 +31,19 @@ function heroSVG() {
   };
   const tagt = (x: number, y: number, tag: string, anchor = 'start') => `<g class="hz eqt" data-tag="${tag}" tabindex="0" role="button" aria-label="Explain ${tag}"><rect x="${anchor === 'middle' ? x - 30 : x - 4}" y="${y - 13}" width="60" height="19" rx="2"/><text x="${anchor === 'middle' ? x : x + 26}" y="${y + 1}">${tag}</text></g>`;
   return `<svg viewBox="0 10 600 300" class="herosvg" role="group" aria-label="A small P&amp;ID: feed drum, pump and flow control with a level cascade. Select a tag to read about it.">
-  <path d="M8 120 H95" class="ln"/><text x="10" y="110" class="lt">FEED</text><path d="M60 114 l10 6 l-10 6" class="ar"/>
-  ${sa('hdrum', 170, 130, 170, 77)}${tagt(214, 190, 'V-101', 'middle')}
-  <path d="M170 92 V64" class="ln"/>${sa('r_psv', 170, 50, 30, 30)}<g class="hz sym" data-tag="PSV-101" tabindex="0" role="button" aria-label="Explain PSV-101"><rect x="150" y="30" width="40" height="40" fill="transparent" stroke="none"/></g>
-  <path d="M186 47 H300" class="ln"/>${sa('l_offpage', 345, 47, 90, 30)}<text x="306" y="74" class="lt">TO FLARE</text>
+  <path d="M8 120 H93.2" class="ln"/><text x="10" y="110" class="lt">FEED</text><path d="M60 114 l10 6 l-10 6" class="ar"/>
+  ${sa('hdrum', 170, 130, 170, 77)}${tagt(124, 190, 'V-101', 'middle')}
+  <path d="M170 93.5 V63.5" class="ln"/>${sa('r_psv', 170, 50, 30, 30)}<g class="hz sym" data-tag="PSV-101" tabindex="0" role="button" aria-label="Explain PSV-101"><rect x="150" y="30" width="40" height="40" fill="transparent" stroke="none"/></g>
+  <path d="M180 54.4 H194 V47 H303.8" class="ln"/>${sa('l_offpage', 345, 47, 90, 30)}<text x="306" y="74" class="lt">TO FLARE</text>
   <text x="92" y="54" class="tg">PSV-101</text>
-  <path d="M232 112 H262" class="sig"/>${bub(280, 112, 'LT-101')}
+  <path d="M243.4 112 H263" class="sig"/>${bub(280, 112, 'LT-101')}
   <path d="M280 129 V160" class="sig"/>${bub(280, 178, 'LIC-101', true)}
-  <path d="M297 178 H430" class="sig"/>
-  <path d="M140 168 V250 H196" class="ln"/>${sa('eq_pump', 222, 250, 52, 52)}${tagt(222, 296, 'P-101', 'middle')}
-  <path d="M248 250 H580" class="ln"/><path d="M566 244 l10 6 l-10 6" class="ar"/><text x="520" y="240" class="lt">TO COLUMN</text>
-  ${sa('x_orifice', 330, 250, 26, 26)}<path d="M330 236 V214" class="sig"/>${bub(330, 196, 'FT-101')}
+  <path d="M297 178 H306 V160 H430 V179" class="sig"/>
+  <path d="M204 166.6 V210 H170 V246 H203.1" class="ln"/>${sa('eq_pump', 222, 250, 52, 52)}${tagt(222, 296, 'P-101', 'middle')}
+  <path d="M243.6 231 H258 V250 H580" class="ln"/><path d="M566 244 l10 6 l-10 6" class="ar"/><text x="520" y="240" class="lt">TO COLUMN</text>
+  ${sa('x_orifice', 330, 250, 26, 26)}<path d="M330 213 V244.6" class="sig"/>${bub(330, 196, 'FT-101')}
   <path d="M347 196 H413" class="sig"/>${bub(430, 196, 'FIC-101', true)}
-  ${sa('v_globe_diaph_fFC', 470, 244, 36, 36)}<path d="M447 196 H470 V226" class="sig"/>${bub(520, 196, 'FV-101')}<path d="M503 196 H490" class="sig"/>
+  ${sa('v_globe_diaph_fFC', 470, 245.7, 36, 36)}<path d="M447 196 H503" class="sig"/>${bub(520, 196, 'FV-101')}<path d="M520 213 V220 H470 V233.3" class="sig"/>
   </svg>`;
 }
 

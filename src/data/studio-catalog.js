@@ -16,6 +16,7 @@ const add = (cat, role, cls, list) => list.forEach(([key, name, desc, ports, ext
 const PV = [['W',5,36],['E',43,36]];                 // generated valve bodies
 const P24 = [['W',2,12],['E',46,12]];                // inline items on a 48 x 24 box
 const PB = [['W',5,12],['E',43,12]];                 // older 48 x 24 valve bodies
+const VV = [['W',8.5,108],['E',87.5,108],['N',48,8.5],['S',48,207.5]]; // Equinor vertical vessel and column outline
 /* ---------- instruments (parametric: letters, loop, shape and location are properties) ---------- */
 const I = (letters, name, desc) => ['inst:' + letters, `${letters}: ${name}`, desc, null, {preset:{letters}}];
 add('Flow instruments', 'instrument', 'isa', [I('FE','Flow element','Primary element in contact with the process (pair it with the element symbol, e.g. orifice plate).'), I('FT','Flow transmitter','Measures flow and transmits a signal.'), I('FI','Flow indicator','Displays flow.'), I('FIC','Flow indicating controller','Controls flow and displays the measurement.'), I('FR','Flow recorder','Records flow.'), I('FQI','Flow totalising indicator','Integrates flow over time.'), I('FY','Flow relay / converter','Computes or converts a flow signal (e.g. I/P).'), I('FSL','Flow switch, low','Discrete low-flow switch.'), I('FAL','Flow alarm, low','Low-flow alarm function.')]);
@@ -50,7 +51,7 @@ add('Control valves and actuators', 'ctrlvalve', 'common', [
  ['v_globe_pilot','Self-operated regulator (sensing line)','Self-acting: no external power. Tag with C as succeeding letter (e.g. PCV).', PV, {letters:'PCV'}],
  ['pcv','Pressure control valve, self-acting (upstream sensing)','Course symbol.', [['W',13,40],['E',51,40]], {letters:'PCV'}],
  ['prv','Pressure-reducing regulator (spring and diaphragm)','Course symbol: reduces downstream pressure.', [['W',13,40],['E',51,40]], {letters:'PCV'}],
- ['eq_cv','Control valve (Equinor symbol)','Diaphragm actuator control valve.', [['W',0,31.7],['E',48,31.7]], {letters:'FV', cls:'equinor'}],
+ ['eq_cv','Control valve (Equinor symbol)','Diaphragm actuator control valve.', [['W',5,31.75],['E',43,31.75]], {letters:'FV', cls:'equinor'}],
  ['esdv','Emergency shutdown valve (actuated on/off)','Driven by the safety system.', [['W',5,40],['E',43,40]], {letters:'ESDV', cls:'illus'}],
  ['v_ball_piston_fFO','Blowdown valve (on/off, fail open)','Opens to depressure to flare.', PV, {letters:'BDV', cls:'illus'}],
  ['v_ball_piston_fFC','Shutdown / on-off valve (fail closed)','Automated on/off ball valve.', PV, {letters:'SDV', cls:'illus'}],
@@ -80,14 +81,14 @@ add('Manual and special valves', 'valve', 'common', [
  ['st_lo','Valve locked open (LO)','', PV], ['st_lc','Valve locked closed (LC)','', PV], ['st_cso','Valve car-sealed open (CSO)','', PV], ['st_csc','Valve car-sealed closed (CSC)','', PV],
  ['x_trap','Steam trap','Discharges condensate, holds steam.', P24], ['x_float','Float valve','', PV], ['x_ef','Excess-flow valve','', PV], ['x_arc','Automatic recirculation valve','Illustrative.', PV, {cls:'illus'}],
  ['v_gate_weight','Quick-closing valve (weighted lever)','', PV], ['v_gate_bonnet','Cryogenic valve (extended bonnet)','', PV], ['b_dbb','Double block and bleed','', [['W',2,36],['E',78,36]]],
- ['eq_valve','Gate valve (Equinor symbol)','', PB, {cls:'equinor'}], ['eq_globe','Globe valve (Equinor symbol)','', PB, {cls:'equinor'}], ['eq_ball','Ball valve (Equinor symbol)','', PB, {cls:'equinor'}],
+ ['eq_valve','Gate valve (Equinor symbol)','', PB, {cls:'equinor'}], ['eq_globe','Globe valve (Equinor symbol)','', PB, {cls:'equinor'}], ['eq_ball','Ball valve (Equinor symbol)','', [['W',9.5,12],['E',38.5,12]], {cls:'equinor'}],
 ]);
 /* ---------- equipment ---------- */
 add('Pumps and rotating equipment', 'equipment', 'equinor', [['eq_pump','Centrifugal pump','', [['W',13,40.5],['E',88,13]], {prefix:'P'}]]);
-add('Pumps and rotating equipment', 'equipment', 'common', [['pdpump','Positive displacement pump','', null, {prefix:'P'}], ['compressor','Compressor','', null, {prefix:'K'}]]);
-add('Tanks and vessels', 'equipment', 'equinor', [['eq_vessel','Vertical vessel','', null, {prefix:'V'}], ['eq_column','Column','', null, {prefix:'T'}]]);
-add('Tanks and vessels', 'equipment', 'common', [['hdrum','Horizontal drum','', null, {prefix:'V'}], ['sep3','Three-phase separator','', null, {prefix:'V'}], ['tank','Atmospheric storage tank','', null, {prefix:'TK'}], ['reactor','Reactor with agitator','', null, {prefix:'R'}], ['filter','Filter vessel','', null, {prefix:'F'}]]);
-add('Heat exchangers', 'equipment', 'common', [['hx','Heat exchanger (generic)','', null, {prefix:'E'}], ['shelltube','Shell and tube exchanger','', null, {prefix:'E'}], ['aircooler','Air cooler','', null, {prefix:'E'}], ['furnace','Fired heater','', null, {prefix:'H'}]]);
+add('Pumps and rotating equipment', 'equipment', 'common', [['pdpump','Positive displacement pump','', [['W',13,40],['E',83,40],['N',48,5]], {prefix:'P'}], ['compressor','Compressor','', [['W',14,48],['E',82,48]], {prefix:'K'}]]);
+add('Tanks and vessels', 'equipment', 'equinor', [['eq_vessel','Vertical vessel','', VV, {prefix:'V'}], ['eq_column','Column','', VV, {prefix:'T'}]]);
+add('Tanks and vessels', 'equipment', 'common', [['hdrum','Horizontal drum','', [['W',8,45],['E',192,45],['N',100,2],['N2',60,2],['S',140,88]], {prefix:'V'}], ['sep3','Three-phase separator','', [['W',8,43],['E',192,43],['N',100,10],['S',73,92],['S2',162,76]], {prefix:'V'}], ['tank','Atmospheric storage tank','', [['W',10,55],['E',110,55],['N',60,12],['S',60,104]], {prefix:'TK'}], ['reactor','Reactor with agitator','', [['W',18,70],['E',78,70],['N',30,38.1],['S',48,190]], {prefix:'R'}], ['filter','Filter vessel','', [['W',10,55],['E',50,55],['N',30,10],['S',30,100]], {prefix:'F'}]]);
+add('Heat exchangers', 'equipment', 'common', [['hx','Heat exchanger (generic)','', [['W',4,60],['E',92,60],['N',48,12],['S',48,84]], {prefix:'E'}], ['shelltube','Shell and tube exchanger','', [['W',10,36],['E',150,36],['N',62,5],['S',122,67],['N2',20,5],['S2',20,67]], {prefix:'E'}], ['aircooler','Air cooler','', [['W',2,27],['E',138,27]], {prefix:'E'}], ['furnace','Fired heater','', [['W',15,100],['E',95,100],['N',55,8],['S',55,145]], {prefix:'H'}]]);
 /* draw.io stencils: names, families and tag prefixes come from the equipment catalogue (single source) */
 const EQBY = {}; (A.data.eqCatalog || []).forEach(e => EQBY[e.key] = e);
 const VALT = {}; (A.data.valveCatalog || []).forEach(v => { if (v.alt && !VALT[v.alt]) VALT[v.alt] = v; });
@@ -125,7 +126,7 @@ add('Inline specialties', 'specialty', 'common', [
  ['b_drain','Drain connection (valve + cap)','', [['N',24,2]]], ['b_vent','Vent connection (valve + cap)','', [['S',24,38]]], ['b_sample','Sample connection','', [['N',24,2]]], ['b_purge','Purge connection','', [['S',24,38]]], ['x_hosecon','Hose connection','', [['W',2,12]]], ['x_drainhub','Drain hub / funnel','', [['N',24,2]]],
 ]);
 /* ---------- connectors and boundaries ---------- */
-add('Connectors and boundaries', 'connector', 'common', [['l_offpage','Off-page connector','Tag = continuation drawing number.', [['W',4,16],['E',92,16]]], ['l_bl','Battery limit','', [['W',2,24],['E',46,24]]], ['l_tiein','Tie-in point','Number the tie-in on the tie-in list.', [['W',2,20],['E',46,20]], {cls:'illus'}], ['l_nozzle','Equipment nozzle','Nozzle number from the equipment data sheet.', [['E',34,16]]], ['l_vendor','Vendor package boundary','', null, {cls:'illus'}], ['l_arrow','Flow arrow','', P24]]);
+add('Connectors and boundaries', 'connector', 'common', [['l_offpage','Off-page connector','Tag = continuation drawing number.', [['W',4,16],['E',92,16]]], ['l_bl','Battery limit','', [['W',2,24],['E',46,24]]], ['l_tiein','Tie-in point','Number the tie-in on the tie-in list.', [['W',2,20],['E',46,20]], {cls:'illus'}], ['l_nozzle','Equipment nozzle','Nozzle number from the equipment data sheet.', [['E',30,16]]], ['l_vendor','Vendor package boundary','', [['W',4,20],['E',60,20],['N',32,4],['S',32,36]], {cls:'illus'}], ['l_arrow','Flow arrow','', P24]]);
 /* ---------- annotations ---------- */
 add('Annotations', 'annotation', 'common', [['a_text','Text note','Free text on the drawing.', null, {annot:'text'}], ['a_cloud','Revision cloud','Marks the area changed in a revision (best practice in the reference document).', null, {annot:'cloud'}]]);
 A.data.studioCatalog = C;
