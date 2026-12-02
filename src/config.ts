@@ -41,7 +41,7 @@ export const config: SiteConfig = {
     role: 'Chemical engineer',
     bio: 'Chemical engineering graduate of GIK Institute with experience across the oil and gas industry and data analytics, working towards process systems engineering. OpenPID began as a way to put the knowledge engineers usually pick up on the job, from tags and symbols to the lessons behind design reviews, into one open, well-sourced place.',
     github: '', // e.g. 'https://github.com/your-username'
-    linkedin: '', // e.g. 'https://www.linkedin.com/in/your-profile'
+    linkedin: 'https://www.linkedin.com/in/talhataimur/',
     website: '', // e.g. 'https://your-site.com'
     email: '', // e.g. 'you@example.com'
   },

@@ -174,6 +174,4 @@ OpenPID is a reference and learning resource, not an engineering design or certi
 
 **Talha Taimur Sahibzada**, chemical engineer (GIK Institute), with experience across the oil and gas industry and data analytics. Working towards process systems engineering.
 
-<!-- Add your links, e.g.:
-[GitHub](https://github.com/your-username) · [LinkedIn](https://www.linkedin.com/in/your-profile) · [Website](https://your-site.com)
--->
+[LinkedIn](https://www.linkedin.com/in/talhataimur/)
