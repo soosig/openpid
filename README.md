@@ -192,5 +192,5 @@ OpenPID is a reference and learning resource, not an engineering design, verific
 
 ## Author
 
-Chemical Engineer by professional with over an year of experience in Oil & Gas.
+Chemical Engineer by professiona with over an year of experience in Oil & Gas.
 
