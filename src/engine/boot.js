@@ -13,6 +13,7 @@ import './assistant.js';
 import './views.js';
 import './studio-core.js';
 import './studio.js';
+import './drawkit.js';
 import './upload.js';
 import './library.js';
 import './fieldguide.js';

@@ -141,13 +141,13 @@ A.data.studioLineTypes = [
  {id:'process', name:'Main process line', cat:'pipe', desc:'Process piping: liquid, gas or steam.'},
  {id:'secondary', name:'Secondary process line', cat:'pipe', desc:'Minor process lines, branches.'},
  {id:'utility', name:'Utility line', cat:'pipe', desc:'Air, nitrogen, steam, cooling water and other utilities.'},
- {id:'procconn', name:'Instrument process connection', cat:'pipe', desc:'Impulse line or connection from the process to an instrument.'},
- {id:'electric', name:'Electrical signal', cat:'signal', desc:'Electronic signal (for example 4–20 mA).'},
+ {id:'procconn', name:'Instrument process connection', cat:'pipe', desc:'Thin solid line from the process to an instrument: the impulse line or tubing it reads through. Not a signal.'},
+ {id:'electric', name:'Electrical signal', cat:'signal', desc:'Wired signal (for example 4–20 mA) between a field instrument and the control system, or from the control system to a valve.'},
  {id:'pneumatic', name:'Pneumatic signal', cat:'signal', desc:'Pneumatic control signal.'},
  {id:'hydraulic', name:'Hydraulic power / signal', cat:'signal', desc:'Hydraulic line.'},
  {id:'pneupower', name:'Pneumatic power supply', cat:'signal', desc:'Instrument air supply to a device.'},
  {id:'capillary', name:'Capillary', cat:'signal', desc:'Filled capillary system.'},
- {id:'data', name:'Data / communication link', cat:'signal', desc:'Fieldbus, Ethernet or software link.'},
+ {id:'data', name:'Software / data link', cat:'signal', desc:'Link inside the control system with no wire of its own, such as a cascade from one controller to another; also fieldbus and Ethernet.'},
  {id:'double', name:'Double line (project-defined)', cat:'pipe', desc:'Use only where the project convention defines it (for example jacketed pipe or an equipment envelope).'},
 ];
 /* ---------- drafting convention presets. Each describes conventions, not verified compliance. ---------- */

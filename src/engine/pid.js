@@ -1,6 +1,7 @@
 /* Converted from the original OpenPID js/pid.js into an ES module. */
 import { A } from './kernel.js';
 import { SYM, symSVG, symAt } from './symbols/index.js';
+import { arrowHead, centreFor, fitDash, lenOf, placement, trimEnd } from './drawkit.js';
 /* PID-TRAIN-001: renderer (from structured data), explanation builder and interactive viewer. */
 {
 const D = A.data, esc = A.esc;
@@ -10,16 +11,23 @@ const EQUIP = Object.fromEntries(D.equipment.map(e => [e.id, e]));
 const VALV = Object.fromEntries(D.valves.map(v => [v.id, v]));
 const P = pts => pts.map(p => p.join(',')).join(' ');
 const arrow = (x, y, d) => ({r:`M${x} ${y} l-9 -4.5 v9 z`, l:`M${x} ${y} l9 -4.5 v9 z`, d:`M${x} ${y} l-4.5 -9 h9 z`, u:`M${x} ${y} l-4.5 9 h9 z`})[d];
+/* Valve bodies are filled with paper so the pipe they sit on does not show through them: the line appears to stop at
+   the body, as it does on a drafted P&ID. Triangles in each symbol's own units. */
+const BT = [[5, 2], [24, 12], [5, 22], [43, 2], [24, 12], [43, 22]], BODY = {eq_valve:BT, eq_globe:BT, check:BT, eq_cv:BT.map(([x, y]) => [x, y + 19.75]), esdv:BT.map(([x, y]) => [x, y + 28])};
+const bodyFill = (key, pl) => { const q = BODY[key].map(([x, y]) => pl.at(x, y)); return `<path class="vfill" d="M${q[0]} L${q[1]} L${q[2]} Z M${q[3]} L${q[4]} L${q[5]} Z"/>`; };
+/* instrument bubbles are drawn with an 18-unit radius, the radius every instrument line on the sheet ends at */
+const BUB = 43.2, IL = 40.8;
 const nameOf = id => { const e = BY[id]; if (!e) return esc(id); return `<button type="button" class="elink" data-goto="${e.id}">${esc(e.tag || e.label)}</button>`; };
 const label = id => { const e = BY[id]; return e ? (e.tag ? e.tag + ' ' : '') + e.label : id; };
 
 /* ---------------- rendering ---------------- */
 function lineParts(g, extraClass = '') {
   const segs = g.kind === 'line' ? [g.pts] : g.kind === 'multi' ? g.paths : null;
-  const draw = cls => segs ? segs.map(s => `<polyline class="${cls}" points="${P(s)}"/>`).join('') : `<path class="${cls}" d="${g.d}"/>`;
+  const open = cls => cls.startsWith('pipe') && g.open ? ` data-open="${g.open}"` : '';   // a deliberate open end (to a utility header or drain system)
+  const draw = cls => segs ? segs.map(s => `<polyline class="${cls}" points="${P(s)}"${open(cls)}/>`).join('') : `<path class="${cls}" d="${g.d}"${open(cls)}/>`;
   let s = draw('under') + draw('pipe ' + extraClass) + draw('hit');
   (g.arrows || []).forEach(a => s += `<path class="arrow" d="${arrow(...a)}"/>`);
-  if (g.cap) s += `<path class="pipe thinp" d="M${g.cap[0]} ${g.cap[1]} H${g.cap[2]}"/>`;
+  if (g.cap) s += `<path class="pipe thinp" d="M${g.cap[0]} ${g.cap[1]} H${g.cap[2]}" data-open="start end"/>`;   // the cap closing a vent
   if (g.tail) s += `<text class="lbl b" x="${g.tail[1]}" y="${g.tail[2]}">${esc(g.tail[0])}</text>`;
   return s;
 }
@@ -33,7 +41,8 @@ function renderEl(e) {
       if (g.lno && e.tag) s += `<text class="lno" x="${g.lno[0]}" y="${g.lno[1]}" text-anchor="${g.lno[2]}">${esc(e.tag)}</text>`;
       if (g.lno2 && e.tag) s += `<text class="lno" x="${g.lno2[0]}" y="${g.lno2[1]}" text-anchor="${g.lno2[2]}">${esc(e.tag)}</text>`;
       break;
-    case 'sig': s = `<polyline class="sigl" points="${P(g.pts)}"/><polyline class="hit" points="${P(g.pts)}"/>`; break;
+    case 'sig': { const body = trimEnd(g.pts, 8), [d, gp] = fitDash(lenOf(body));   // dashes fitted to the length; arrowhead tip on the destination
+      s = `<polyline class="sigl" points="${P(body)}" style="--dash:${d} ${gp}" data-tip="end:${g.pts.at(-1).join(',')}"/><path class="sarrow" d="${arrowHead(g.pts.at(-2), g.pts.at(-1), 8, 3.5)}" data-head=""/><polyline class="hit" points="${P(g.pts)}"/>`; break; }
     case 'hdrum': s = `<rect class="bg" x="${g.x}" y="${g.y}" width="${g.w}" height="${g.h}" rx="30" ry="55"/><rect class="eqo" x="${g.x}" y="${g.y}" width="${g.w}" height="${g.h}" rx="30" ry="55"/><path class="eqo" d="M${g.x+30} ${g.y+2} V${g.y+g.h-2} M${g.x+g.w-30} ${g.y+2} V${g.y+g.h-2}" stroke-dasharray="3 4"/><text class="eqt" x="${g.x+g.w/2}" y="${g.y+g.h/2-4}" text-anchor="middle">${esc(e.tag)}</text><text class="lbl" x="${g.x+g.w/2}" y="${g.y+g.h/2+13}" text-anchor="middle">FEED DRUM</text><rect class="hit" x="${g.x}" y="${g.y}" width="${g.w}" height="${g.h}"/>`; break;
     case 'pump': s = `<circle class="bg" cx="${g.x}" cy="${g.y-7}" r="26"/>${symAt('eq_pump', g.x, g.y, 70, 70)}<text class="eqt sm" x="${g.x}" y="${g.y+53}" text-anchor="middle">${esc(e.tag)}</text><rect class="hit" x="${g.x-37}" y="${g.y-37}" width="74" height="96"/>`; break;
     case 'exchanger': s = `<rect class="bg" x="${g.x}" y="${g.y}" width="${g.w}" height="${g.h}" rx="30"/><rect class="eqo" x="${g.x}" y="${g.y}" width="${g.w}" height="${g.h}" rx="30"/><path class="eqo" d="M${g.x+135} ${g.y} V${g.y+g.h} M${g.x+135} ${g.y+15} H${g.x+25} A15 15 0 0 0 ${g.x+25} ${g.y+45} H${g.x+135}"/><text class="eqt sm" x="${g.x+78}" y="${g.y+35}" text-anchor="middle">${esc(e.tag)}</text><rect class="hit" x="${g.x}" y="${g.y}" width="${g.w}" height="${g.h}"/>`; break;
@@ -41,16 +50,20 @@ function renderEl(e) {
       const pts = r ? `${x},${y-12} ${x+66},${y-12} ${x+80},${y} ${x+66},${y+12} ${x},${y+12}` : `${x+80},${y-12} ${x+14},${y-12} ${x},${y} ${x+14},${y+12} ${x+80},${y+12}`;
       s = `<polygon class="opbox" points="${pts}"/><text class="opt" x="${x+40+(r?-4:4)}" y="${y+3.5}" text-anchor="middle">${esc(g.text)}</text><text class="lbl sm" x="${x<600?x:x+80}" y="${y-17}" text-anchor="${x<600?'start':'end'}">${esc(g.sub)}</text><rect class="hit" x="${x}" y="${y-14}" width="80" height="28"/>`; break; }
     case 'valve': { const m = Math.max(g.w, g.h);
-      s = `${symAt(g.sym, g.x, g.y, g.w, g.h, g.rot || 0)}${g.label ? `<text class="lbl" x="${g.x+g.label[1]}" y="${g.y+g.label[2]}" text-anchor="${g.label[3]||'middle'}">${esc(g.label[0])}</text>` : ''}<rect class="hit" x="${g.x-m/2-4}" y="${g.y-m/2-4}" width="${m+8}" height="${m+8}"/>`; break; }
-    case 'cv': { const r = g.rot * Math.PI / 180, ox = Math.sin(r) * 5.8, oy = -Math.cos(r) * 5.8;
-      s = `${symAt('eq_cv', g.x+ox, g.y+oy, 36, 36, g.rot)}<text class="lbl b" x="${g.tx}" y="${g.ty}" text-anchor="middle">${esc(e.tag)}</text><text class="lbl sm" x="${g.tx}" y="${g.ty+12}" text-anchor="middle">${esc(e.fail)}</text><rect class="hit" x="${g.x-20}" y="${g.y-24}" width="40" height="44"/>`; break; }
+      s = `${bodyFill(g.sym, placement(g.sym, g.x, g.y, g.w, g.h, g.rot || 0))}${symAt(g.sym, g.x, g.y, g.w, g.h, g.rot || 0)}${g.label ? `<text class="lbl" x="${g.x+g.label[1]}" y="${g.y+g.label[2]}" text-anchor="${g.label[3]||'middle'}">${esc(g.label[0])}</text>` : ''}<rect class="hit" x="${g.x-m/2-4}" y="${g.y-m/2-4}" width="${m+8}" height="${m+8}"/>`; break; }
+    case 'cv': { const [cx, cy] = centreFor('eq_cv', 36, 36, g.rot, 24, 31.75, g.x, g.y);   // body centre on the pipe
+      s = `${bodyFill('eq_cv', placement('eq_cv', cx, cy, 36, 36, g.rot))}${symAt('eq_cv', cx, cy, 36, 36, g.rot)}<text class="lbl b" x="${g.tx}" y="${g.ty}" text-anchor="middle">${esc(e.tag)}</text><text class="lbl sm" x="${g.tx}" y="${g.ty+12}" text-anchor="middle">${esc(e.fail)}</text><rect class="hit" x="${g.x-20}" y="${g.y-24}" width="40" height="44"/>`; break; }
     case 'psv': s = `${symAt('eq_psv', g.x, g.y, 40, 40)}<text class="lbl b" x="${g.x-38}" y="${g.y-14}" text-anchor="end">${esc(e.tag)}</text><text class="lbl sm" x="${g.x-38}" y="${g.y-1}" text-anchor="end">SET 10 barg *</text><rect class="hit" x="${g.x-22}" y="${g.y-22}" width="42" height="42"/>`; break;
-    case 'esdv': s = `${symAt('esdv', g.x, g.y, 36, 39)}<text class="lbl b" x="${g.x}" y="${g.y+44}" text-anchor="middle">${esc(e.tag)}</text><text class="lbl sm" x="${g.x}" y="${g.y+56}" text-anchor="middle">FC</text><rect class="hit" x="${g.x-22}" y="${g.y-22}" width="44" height="80"/>`; break;
+    case 'esdv': s = `${bodyFill('esdv', placement('esdv', g.x, g.y, 36, 39))}${symAt('esdv', g.x, g.y, 36, 39)}<text class="lbl b" x="${g.x}" y="${g.y+44}" text-anchor="middle">${esc(e.tag)}</text><text class="lbl sm" x="${g.x}" y="${g.y+56}" text-anchor="middle">FC</text><rect class="hit" x="${g.x-22}" y="${g.y-22}" width="44" height="80"/>`; break;
     case 'bubble': { const name = {field:'eq_bub_field', dcs:'dcs'}[g.bub], inl = g.bub !== 'field';
-      s = `<circle class="bg" cx="${g.x}" cy="${g.y}" r="18"/>${symAt(name, g.x, g.y, 36, 36)}<text class="tagt${g.letters.length>3?' tight':''}" x="${g.x}" y="${g.y + (inl ? -3.5 : -1)}" text-anchor="middle">${esc(g.letters)}</text> <text class="tagn" x="${g.x}" y="${g.y+10}" text-anchor="middle">${esc(g.num)}</text><rect class="hit" x="${g.x-20}" y="${g.y-20}" width="40" height="40"/>`; break; }
-    case 'interlock': s = `${symAt('interlock', g.x, g.y, 34, 34)}<text class="lbl b" x="${g.x}" y="${g.y+30}" text-anchor="middle">${esc(e.tag)}</text><text class="lbl sm" x="${g.x}" y="${g.y+44}" text-anchor="middle">LSHH-102 CLOSES</text><text class="lbl sm" x="${g.x}" y="${g.y+55}" text-anchor="middle">ESDV-101</text><rect class="hit" x="${g.x-20}" y="${g.y-20}" width="40" height="56"/>`; break;
-    case 'lg': s = `<polyline class="pipe thinp" points="305,236 258,236"/><polyline class="pipe thinp" points="305,282 258,282"/><rect class="bg" x="${g.x}" y="${g.y}" width="12" height="62"/><rect class="eqo" x="${g.x}" y="${g.y}" width="12" height="62"/><path class="eqo" d="M${g.x+6} ${g.y+4} V${g.y+58}" stroke-dasharray="2 3"/><text class="lbl b" x="${g.x-6}" y="${g.y+34}" text-anchor="end">LG</text><text class="lbl" x="${g.x-6}" y="${g.y+46}" text-anchor="end">103</text><rect class="hit" x="${g.x-24}" y="${g.y-2}" width="40" height="66"/>`; break;
-    case 'alarm': s = `<text class="alm" x="${g.x}" y="${g.y}" text-anchor="${g.anchor}">${esc(g.text)}</text><rect class="hit" x="${g.anchor==='start'?g.x-2:g.x-18}" y="${g.y-12}" width="${g.text.length*9+6}" height="16"/>`; break;
+      s = `<circle class="bg" cx="${g.x}" cy="${g.y}" r="18"/>${symAt(name, g.x, g.y, BUB, BUB)}<text class="tagt${g.letters.length>3?' tight':''}" x="${g.x}" y="${g.y + (inl ? -3.5 : -1)}" text-anchor="middle">${esc(g.letters)}</text> <text class="tagn" x="${g.x}" y="${g.y+10}" text-anchor="middle">${esc(g.num)}</text><rect class="hit" x="${g.x-20}" y="${g.y-20}" width="40" height="40"/>`; break; }
+    case 'interlock': { /* the tag and its one-line description sit under the diamond, or beside it (note: 'left') where a signal leaves from below */
+      const L = g.note === 'left', tx = L ? g.x - 26 : g.x, ty = L ? g.y - 5 : g.y + 30, an = L ? 'end' : 'middle';
+      s = `${symAt('interlock', g.x, g.y, IL, IL)}<text class="lbl b" x="${tx}" y="${ty}" text-anchor="${an}">${esc(e.tag)}</text><text class="lbl sm" x="${tx}" y="${ty + 14}" text-anchor="${an}">LSHH-102 CLOSES</text><text class="lbl sm" x="${tx}" y="${ty + 25}" text-anchor="${an}">ESDV-101</text>`
+        + (L ? `<rect class="hit" x="${g.x - 112}" y="${g.y - 20}" width="132" height="40"/>` : `<rect class="hit" x="${g.x-20}" y="${g.y-20}" width="40" height="56"/>`); break; }
+    case 'lg': { const X = D.sheetGeometry.drumX; s = `<polyline class="pipe thinp" points="${X(236, -1)},236 ${g.x + 12},236"/><polyline class="pipe thinp" points="${X(282, -1)},282 ${g.x + 12},282"/><rect class="bg" x="${g.x}" y="${g.y}" width="12" height="62"/><rect class="eqo" x="${g.x}" y="${g.y}" width="12" height="62"/><path class="eqo" d="M${g.x+6} ${g.y+4} V${g.y+58}" stroke-dasharray="2 3"/><text class="lbl b" x="${g.x-6}" y="${g.y+34}" text-anchor="end">LG</text><text class="lbl" x="${g.x-6}" y="${g.y+46}" text-anchor="end">103</text><rect class="hit" x="${g.x-24}" y="${g.y-2}" width="40" height="66"/>`; break; }
+    case 'alarm': { const w = g.text.length * 9 + 6, hx = g.anchor === 'start' ? g.x - 2 : g.anchor === 'end' ? g.x - w + 2 : g.x - w / 2;
+      s = `<text class="alm" x="${g.x}" y="${g.y}" text-anchor="${g.anchor}">${esc(g.text)}</text><rect class="hit" x="${hx}" y="${g.y-12}" width="${w}" height="16"/>`; break; }
   }
   return `<g ${attrs}>${s}</g>`;
 }
@@ -64,7 +77,7 @@ function sheetSVG() {
   s += `<g class="drawing" transform="translate(${ox} ${oy})">${D.elements.map(renderEl).join('')}</g>`;
   // legend
   const lx = 1316, ly = 30, lw = 380, LH = 545;
-  const leg = [['line','<line x1="0" y1="0" x2="54" y2="0" class="lg-pipe"/>','MAIN PROCESS LINE'],['line','<line x1="0" y1="0" x2="54" y2="0" class="lg-thin"/>','UTILITY / MINOR LINE'],['line','<line x1="0" y1="0" x2="54" y2="0" class="lg-sig"/>','ELECTRIC SIGNAL'],['line','<path d="M0 0 H22 A6 6 0 0 1 34 0 H54" class="lg-thin"/><line x1="28" y1="-12" x2="28" y2="12" class="lg-thin"/>','CROSSING, NOT CONNECTED (HOP)'],
+  const leg = [['line','<line x1="0" y1="0" x2="54" y2="0" class="lg-pipe"/>','MAIN PROCESS LINE'],['line','<line x1="0" y1="0" x2="54" y2="0" class="lg-thin"/>','UTILITY LINE OR INSTRUMENT CONNECTION'],['line',`<line x1="0" y1="0" x2="46" y2="0" class="lg-sig" style="--dash:${fitDash(46).join(' ')}"/><path d="${arrowHead([0, 0], [54, 0], 8, 3.5)}" class="arrow"/>`,'ELECTRIC SIGNAL, ARROW SHOWS DIRECTION'],['line','<path d="M0 0 H22 A6 6 0 0 1 34 0 H54" class="lg-thin"/><line x1="28" y1="-12" x2="28" y2="12" class="lg-thin"/>','CROSSING, NOT CONNECTED (HOP)'],
     ['sym','eq_valve','GATE VALVE'],['sym','eq_globe','GLOBE VALVE'],['sym','check','CHECK VALVE'],['sym','eq_cv','CONTROL VALVE (FC / FO)'],['sym','eq_psv','SAFETY RELIEF VALVE'],['sym','esdv','ESD VALVE (ACTUATED ON/OFF)'],['sym','eq_bub_field','FIELD-MOUNTED INSTRUMENT'],['sym','dcs','DCS FUNCTION (CONTROL ROOM)'],['sym','interlock','INTERLOCK'],['sym','offpage','OFF-PAGE CONNECTOR'],['txt','PAH','ALARM (RED TEXT)']];
   let li = `<rect class="box" x="${lx}" y="${ly}" width="${lw}" height="${LH}"/><text class="boxh" x="${lx+12}" y="${ly+22}">LEGEND (EXCERPT)</text><line class="rule" x1="${lx}" x2="${lx+lw}" y1="${ly+32}" y2="${ly+32}"/>`;
   leg.forEach((r, i) => { const y = ly + 56 + i * 32;
@@ -145,7 +158,7 @@ function explain(id) {
     paras.push(esc(e.role));
   } else if (e.type === 'line' || e.type === 'tap') {
     const pl = parseLine(e.tag);
-    rows.push(['Line', e.tag ? `<span class="mono">${esc(e.tag)}</span>` : 'Instrument process connection (not line-numbered)'], ['Description', esc(e.label)]);
+    rows.push(['Line', e.tag ? `<span class="mono">${esc(e.tag)}</span>` : 'Instrument process connection: a thin solid line, not line-numbered'], ['Description', esc(e.label)]);
     if (pl) rows.push(['Line number decoded', `Size ${esc(pl.size)} · service ${esc(pl.svc)} · sequence ${esc(pl.seq)} · piping class ${esc(pl.cls)} (illustrative format) <a href="#line-numbers" data-lineno="${esc(e.tag)}">Decode in detail</a>`]);
     if (e.service) rows.push(['Service', esc(e.service)]);
     rows.push(['Flow direction', `From ${BY[e.from] ? nameOf(e.from) : esc(e.from)} to ${BY[e.to] ? nameOf(e.to) : esc(e.to)}`]);
@@ -153,8 +166,8 @@ function explain(id) {
     const eq = [e.from, e.to].filter(x => BY[x] && BY[x].type === 'equipment');
     rows.push(['Associated equipment', eq.map(nameOf).join(', ') || '—']);
   } else if (e.type === 'signal') {
-    rows.push(['Signal', esc(e.label)], ['Type', 'Electric signal (dashed line), for example 4–20 mA or a discrete trip signal'], ['From', nameOf(e.from)], ['To', nameOf(e.to)]);
-    paras.push('Signal lines carry information, not fluid. They connect instruments and actuators and never connect to the pipes they cross.');
+    rows.push(['Signal', esc(e.label)], ['Type', 'Electric signal (dashed line), for example 4–20 mA or a discrete trip signal'], ['From', nameOf(e.from)], ['To', nameOf(e.to)], ['Direction', 'The arrowhead points the way the signal travels: from the measurement to the controller, from the controller to the valve.']);
+    paras.push('Signal lines carry information, not fluid. They connect instruments, controllers and actuators and never connect to the pipes they cross. Instruments meet the process through solid instrument process connections instead.');
   } else if (e.type === 'safety') {
     const lib = VALV[e.libRef];
     rows.push(['Device', `${esc(e.tag)}: ${esc(e.label)}`], ['Type', `<a href="#valve-${lib.id}">${esc(lib.name)}</a>`], ['Installed on', nameOf(e.on)]);
@@ -249,7 +262,7 @@ class Viewer {
   }
   legend() { const L = A.$('.vlegend', this.root);
     L.innerHTML = `<div class="vlh"><b>Legend</b><button type="button" data-legend="1" aria-label="Close legend">×</button></div><div class="note warn">${esc(D.legendWarning)}</div>
-      <h5>Lines</h5>${D.lineTypes.slice(0, 5).map(l => `<div class="lrow"><svg viewBox="0 0 140 24" width="84" height="16" aria-hidden="true">${l.svg}</svg><span>${esc(l.name)}</span></div>`).join('')}
+      <h5>Lines</h5>${['process', 'utility', 'procconn', 'electric', 'data'].map(k => D.lineTypes.find(l => l.id === k)).map(l => `<div class="lrow"><svg viewBox="0 0 140 24" width="84" height="16" aria-hidden="true">${l.svg}</svg><span>${esc(l.name)}</span></div>`).join('')}
       <h5>Valves</h5>${['eq_valve','eq_globe','check','eq_cv','eq_psv','esdv'].map(k => `<div class="lrow">${symSVG(k, 44, 22)}<span>${esc(SYM[k].label)}</span></div>`).join('')}
       <h5>Instruments</h5>${['eq_bub_field','dcs','interlock'].map(k => `<div class="lrow">${symSVG(k, 26, 26)}<span>${esc(SYM[k].label)}</span></div>`).join('')}
       <p class="small"><a href="#legend">Open the full engineering legend</a></p>`; }

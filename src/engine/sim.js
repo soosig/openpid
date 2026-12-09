@@ -10,27 +10,41 @@ const SCEN = {
  C:{title:'C · Incorrect manual output', set:{fin:30, sp:50, auto:false, op:15, fail:'FC', act:'D'}, watch:'The controller is in manual with an output of 15%, too low for this feed. Nobody is correcting it: the level drifts away from setpoint.', done:'Completed when level moves more than 15% away from setpoint in manual.'},
  D:{title:'D · Educational high-high trip', set:{fin:50, sp:50, auto:false, op:10, fail:'FC', act:'D'}, watch:'High feed and a nearly closed valve in manual. Watch LAH at 75%, then the teaching trip at 85%: LSHH-102 acts through I-101 and ESDV-101 stops the feed.', done:'Completed when the simulated trip occurs.'},
 };
+/* The simulator's drawing, built from connection points (drawkit.js): pipes end on the drum, pump and valves; the
+   transmitters meet the drum through solid process connections; signals are dashed with arrows. The trip chain
+   LSHH-102 → I-101 → ESDV-101 is drawn as on the practice drawing. */
+function drawing() {
+  const K = A.drawkit.sheet('simulator drawing', { pipe: 'sp', conn: 'thinl', elec: 'sig', head: 'sah', arrow: [8, 3.5] });
+  const fx = 200 - 40 * Math.sqrt(1 - (30 / 60) ** 2);   // where the feed meets the drum's left-hand head at y = 110
+  const drum = K.shape('V-101', 'equipment', { F: [fx, 110], O: [280, 200], T: [352, 80], H: [205, 80] }, `<clipPath id="drumclip"><rect x="162" y="82" width="236" height="116" rx="38" ry="58"/></clipPath>
+   <rect id="s-liq" x="160" y="150" width="240" height="50" clip-path="url(#drumclip)" class="liq"/>
+   <rect x="160" y="80" width="240" height="120" rx="40" ry="60" class="tank"/>
+   <line id="s-spl" x1="166" x2="394" class="spline"/><line id="s-lah" x1="166" x2="394" class="almline"/><line id="s-trip" x1="166" x2="394" class="tripline"/>
+   <text id="s-laht" x="406" class="lbl sm">LAH 75%</text><text id="s-tript" x="406" class="lbl sm red">LSHH 85%</text>
+   <text x="280" y="70" class="lbl b" text-anchor="middle">V-101</text><text id="s-pvt" x="280" y="56" class="lbl b" text-anchor="middle"></text>`, { need: ['F', 'O', 'T', 'H'] });
+  const esdv = K.shape('ESDV-101', 'ctrlvalve', { W: [96, 110], E: [124, 110], A: [110, 80] }, `<g id="s-esdv"><path d="M96 102 L110 110 L96 118 Z M124 102 L110 110 L124 118 Z" class="vb"/><path d="M110 110 V92" class="thinl"/><rect x="100" y="80" width="20" height="12" class="vb"/></g><text x="110" y="136" class="lbl sm" text-anchor="middle">ESDV-101</text>`);
+  const pump = K.shape('P-101A', 'equipment', { W: [314, 250], E: [346, 250] }, `<circle cx="330" cy="250" r="16" class="bub"/><path d="M320 244 l20 6 l-20 6" class="thinl" fill="none"/><text x="330" y="282" class="lbl sm" text-anchor="middle">P-101A</text>`, { need: ['W', 'E'] });
+  const lcv = K.shape('LCV-101', 'ctrlvalve', { W: [416, 250], E: [444, 250], A: [430, 221] }, `<g id="s-lcv" transform="translate(430 250)"><path d="M-14 -8 L0 0 L-14 8 Z M14 -8 L0 0 L14 8 Z" class="vb"/><path d="M0 0 V-20 M-12 -20 A12 9 0 0 1 12 -20 Z" class="vb"/></g><text x="430" y="276" class="lbl b" text-anchor="middle">LCV-101</text><text id="s-fail" x="430" y="290" class="lbl sm" text-anchor="middle">FC</text>`);
+  K.put('<text x="20" y="96" class="lbl">FEED</text>');
+  K.line('pipe', K.open(20, 110, 'feed'), esdv.p('W')); K.line('pipe', esdv.p('E'), drum.p('F')); K.put(`<path class="arrowf" d="M${A.drawkit.R(fx)} 110 l-9 -4.5 v9 z"/>`);
+  K.line('pipe', drum.p('O'), pump.p('W'), { steps: 'V250' }); K.line('pipe', pump.p('E'), lcv.p('W')); K.line('pipe', lcv.p('E'), K.open(500, 250, 'to storage')); K.put('<path class="arrowf" d="M510 250 l-10 -5 v10 z"/>');
+  /* LT-101 on a top nozzle (a radar-type transmitter, one process connection) so it reads the whole 0–100% range */
+  const lt = K.inst('LT-101', 352, 50, 18, 'field', { svg: '<circle cx="352" cy="50" r="18" class="bub"/><text x="352" y="48" class="tagt" text-anchor="middle">LT</text><text x="352" y="60" class="tagn" text-anchor="middle">101</text>' });
+  const lic = K.inst('LIC-101', 524, 140, 18, 'dcs', { svg: '<rect x="506" y="122" width="36" height="36" class="bub"/><circle cx="524" cy="140" r="18" class="bub"/><line x1="506" x2="542" y1="140" y2="140" class="bubl"/><text x="524" y="136" class="tagt" text-anchor="middle">LIC</text><text x="524" y="152" class="tagn" text-anchor="middle">101</text><text id="s-mode" x="500" y="144" class="lbl b" text-anchor="end">AUTO</text>' });
+  const lsh = K.inst('LSHH-102', 205, 50, 16, 'field', { svg: '<circle cx="205" cy="50" r="16" class="bub"/><text x="205" y="48" class="tagt tight" text-anchor="middle">LSHH</text><text x="205" y="59" class="tagn" text-anchor="middle">102</text>' });
+  const il = K.inst('I-101', 150, 50, 12, 'logic', { svg: '<path d="M150 38 L162 50 L150 62 L138 50 Z" class="bub"/><text x="150" y="54" class="tagt" text-anchor="middle">I</text><text x="150" y="76" class="lbl sm" text-anchor="middle">I-101</text>' });
+  K.line('conn', drum.p('T'), lt.p('S')); K.line('conn', drum.p('H'), lsh.p('S'));
+  K.line('elec', lt.p('E'), lic.p('N'), { steps: 'H524' }); K.line('elec', lic.p('S'), lcv.p('A'), { steps: 'V200' });
+  K.put('<g id="s-tripsig">'); K.line('elec', lsh.p('W'), il.p('E'), { cls: 'sig trip' }); K.line('elec', il.p('W'), esdv.p('A'), { cls: 'sig trip' }); K.put('</g>');
+  K.put('<text id="s-banner" x="280" y="24" class="lbl b red" text-anchor="middle"></text>');
+  return { svg: `<svg class="simsvg" viewBox="0 0 560 300" role="img" aria-label="Feed drum V-101 with level control loop and the teaching high-high trip">${K.svg()}</svg>`, net: K.net };
+}
 function html() {
   return `<div class="sim">
   <div class="simtop"><div class="seg" role="group" aria-label="Scenarios">${Object.entries(SCEN).map(([k, s]) => `<button type="button" data-scen="${k}">${esc(s.title)}</button>`).join('')}</div>
    <div class="seg" role="group" aria-label="Run controls"><button type="button" data-run="1" class="on">Pause</button><button type="button" data-reset="1">Reset</button><button type="button" data-speed="1">Speed 10×</button></div></div>
   <div class="scenbox" aria-live="polite"></div>
-  <div class="simgrid"><div class="simfig"><svg class="simsvg" viewBox="0 0 560 300" role="img" aria-label="Feed drum V-101 with level control loop">
-   <text x="20" y="96" class="lbl">FEED</text><path d="M20 110 H96" class="sp"/><g id="s-esdv"><path d="M96 102 L110 110 L96 118 Z M124 102 L110 110 L124 118 Z" class="vb"/><path d="M110 110 V92" class="thinl"/><rect x="100" y="80" width="20" height="12" class="vb"/></g><text x="110" y="74" class="lbl sm" text-anchor="middle">ESDV-101</text>
-   <path d="M124 110 H160" class="sp"/><path class="arrowf" d="M160 110 l-9 -4.5 v9 z"/>
-   <clipPath id="drumclip"><rect x="162" y="82" width="236" height="116" rx="38" ry="58"/></clipPath>
-   <rect id="s-liq" x="160" y="150" width="240" height="50" clip-path="url(#drumclip)" class="liq"/>
-   <rect x="160" y="80" width="240" height="120" rx="40" ry="60" class="tank"/>
-   <line id="s-spl" x1="166" x2="394" class="spline"/><line id="s-lah" x1="166" x2="394" class="almline"/><line id="s-trip" x1="166" x2="394" class="tripline"/>
-   <text id="s-laht" x="406" class="lbl sm">LAH 75%</text><text id="s-tript" x="406" class="lbl sm red">LSHH 85%</text>
-   <text x="280" y="70" class="lbl b" text-anchor="middle">V-101</text><text id="s-pvt" x="280" y="56" class="lbl b" text-anchor="middle"></text>
-   <path d="M280 200 V250 H500" class="sp"/><path class="arrowf" d="M510 250 l-10 -5 v10 z"/>
-   <circle cx="330" cy="250" r="16" class="bub"/><path d="M320 244 l20 6 l-20 6" class="thinl" fill="none"/><text x="330" y="282" class="lbl sm" text-anchor="middle">P-101A</text>
-   <g id="s-lcv" transform="translate(430 250)"><path d="M-14 -8 L0 0 L-14 8 Z M14 -8 L0 0 L14 8 Z" class="vb"/><path d="M0 0 V-20 M-12 -20 A12 9 0 0 1 12 -20 Z" class="vb"/></g><text x="430" y="276" class="lbl b" text-anchor="middle">LCV-101</text><text id="s-fail" x="430" y="290" class="lbl sm" text-anchor="middle">FC</text>
-   <path d="M400 140 H446" class="thinl"/><circle cx="464" cy="140" r="18" class="bub"/><text x="464" y="138" class="tagt" text-anchor="middle">LT</text><text x="464" y="150" class="tagn" text-anchor="middle">101</text>
-   <rect x="506" y="122" width="36" height="36" class="bub"/><circle cx="524" cy="140" r="18" class="bub"/><line x1="506" x2="542" y1="140" y2="140" class="bubl"/><text x="524" y="136" class="tagt" text-anchor="middle">LIC</text><text x="524" y="152" class="tagn" text-anchor="middle">101</text>
-   <path d="M482 140 H506" class="sig"/><path d="M524 158 V200 H430 V230" class="sig"/><text id="s-mode" x="548" y="118" class="lbl b" text-anchor="end">AUTO</text>
-   <text id="s-banner" x="280" y="24" class="lbl b red" text-anchor="middle"></text></svg></div>
+  <div class="simgrid"><div class="simfig">${drawing().svg}</div>
   <div class="simctl">
    <div class="readouts"><div><small>Feed in</small><b id="r-fin"></b></div><div><small>Flow out</small><b id="r-fout"></b></div><div><small>Level (PV)</small><b id="r-pv"></b></div><div><small>Setpoint (SP)</small><b id="r-sp"></b></div><div><small>Output (OP)</small><b id="r-op"></b></div><div><small>Mode · time</small><b id="r-mode"></b></div></div>
    <label class="rng" for="s-fin">Feed flow <output id="o-fin"></output></label><input type="range" id="s-fin" min="0" max="60" step="1">
@@ -90,7 +104,7 @@ function init(root) {
     [['#s-spl', S.sp], ['#s-lah', M.lah], ['#s-trip', M.trip]].forEach(([id, v]) => { q(id).setAttribute('y1', Y(v)); q(id).setAttribute('y2', Y(v)); });
     q('#s-laht').setAttribute('y', Y(M.lah) + 4); q('#s-tript').setAttribute('y', Y(M.trip) - 2);
     q('#s-pvt').textContent = `Level ${p.toFixed(0)}%`; q('#s-mode').textContent = S.auto ? 'AUTO' : 'MAN'; q('#s-fail').textContent = S.fail;
-    q('#s-lcv').classList.toggle('shut', opening() < 0.03); q('#s-esdv').classList.toggle('shut', S.trip);
+    q('#s-lcv').classList.toggle('shut', opening() < 0.03); q('#s-esdv').classList.toggle('shut', S.trip); q('#s-tripsig').classList.toggle('on', S.trip);
     q('#s-banner').textContent = S.trip ? 'TEACHING TRIP: LSHH-102 → I-101 → ESDV-101 CLOSED' : p >= M.lah ? 'LAH-101: HIGH LEVEL ALARM' : p <= M.lal ? 'LAL-101: LOW LEVEL ALARM' : '';
     q('#r-fin').textContent = (S.trip ? 0 : S.fin).toFixed(0) + ' m³/h'; q('#r-fout').textContent = fo.toFixed(1) + ' m³/h'; q('#r-pv').textContent = p.toFixed(1) + '%'; q('#r-sp').textContent = S.sp + '%'; q('#r-op').textContent = S.op.toFixed(0) + '%';
     const mm = Math.floor(S.t / 60), ss = String(S.t % 60).padStart(2, '0'); q('#r-mode').textContent = `${S.auto ? 'Auto' : 'Manual'} · ${mm}:${ss}`;
@@ -126,5 +140,5 @@ function init(root) {
   reset(); scenBox(); timer = setInterval(tick, 100);
   root._sim = {S, step, pv, reset};
 }
-A.sim = { init, M, SCEN };
+A.sim = { init, M, SCEN, drawing };
 }

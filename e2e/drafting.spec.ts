@@ -168,6 +168,21 @@ test('A properties button acts once per click, on the selected line only', async
   expect((await lineOf(tap)).pts).toEqual(tapLine.pts);
   await page.click('.st-sidebody [data-do="reverse"]'); await page.waitForTimeout(120);
 });
+test('A new line takes the type its two ends need: a process connection to an instrument, a software link between control-system functions', async () => {
+  const ves = await place('eq_vessel', 980, 640), lt = await place('inst:LT', 860, 620), v = await item(ves), le = await port(lt, 'E');
+  const conn = await lineOf(await line('electric', [le, [v.x - 20, le[1]]]));   // a "signal" drawn from the transmitter to the vessel wall
+  expect(conn.type).toBe('procconn'); expect(conn.arrow).toBe('none'); expect(conn.b?.id).toBe(ves);
+  expect(await page.locator('.st-hint').textContent()).toMatch(/instrument process connection/);
+  const lic = await place('inst:shape:shared', 860, 480), fic2 = await place('inst:shape:shared', 1000, 480);
+  const link = await lineOf(await line('electric', [await port(lic, 'E'), await port(fic2, 'W')]));
+  expect(link.type).toBe('data'); expect(link.arrow).toBe('end');
+  const sig = await lineOf(await line('electric', [await port(lt, 'N'), await port(lic, 'S')]));   // field transmitter to the DCS: wired
+  expect(sig.type).toBe('electric'); expect(sig.arrow).toBe('end');
+  await page.waitForTimeout(400);
+  const codes = await ev(() => A.studio.ui.state.checks.map((c: any) => c.code), 0);
+  expect(codes.filter((c: string) => ['line-type', 'sig-to-process', 'conn-no-inst'].includes(c))).toEqual([]);
+  expect(await audit()).toEqual([]);
+});
 test('The sample drawing is clean: every end attached, lines square, labels clear', async () => {
   await page.click('[data-menu="project"]'); await page.click('[data-pj="sample"]'); await page.waitForTimeout(300);
   expect(await audit()).toEqual([]);

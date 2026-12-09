@@ -1,5 +1,6 @@
 /* Converted from the original OpenPID data/reference.js into an ES module. */
 import { A } from '../engine/kernel.js';
+import { fitDash } from '../engine/drawkit.js';
 /* Letters, company tags, line types, legend and glossary. Original teaching text, written with
    ANSI/ISA-5.1-2024 as a reference point; nothing is reproduced from the standard. */
 A.data.letters = {
@@ -25,13 +26,16 @@ A.data.specialTags = {
  ZSO:['Position switch, valve open','Limit switch confirming an automated valve reached fully open. "O" for open is a common convention.',true],
  ZSC:['Position switch, valve closed','Limit switch confirming an automated valve reached fully closed. "C" for closed is a common convention.',true],
 };
+/* Line patterns as ISA-5.1-style legends draw them. Signal samples carry the arrow that shows which way the signal runs. */
+const HEAD = '<path d="M136 12 L127 8 L127 16 Z" fill="currentColor" stroke="none"/>', [ED, EG] = fitDash(123, 7, 5);
 A.data.lineTypes = [
  {id:'process', name:'Main process line', svg:'<line x1="4" y1="12" x2="136" y2="12" stroke="currentColor" stroke-width="3"/>', d:'Thick solid line. Carries the main process stream.'},
- {id:'utility', name:'Secondary or utility line', svg:'<line x1="4" y1="12" x2="136" y2="12" stroke="currentColor" stroke-width="1.4"/>', d:'Thinner solid line: utilities, minor process lines, instrument process connections.'},
- {id:'pneumatic', name:'Pneumatic signal', svg:'<line x1="4" y1="12" x2="136" y2="12" stroke="currentColor" stroke-width="1.2"/>'+[30,70,110].map(x=>`<path d="M${x-4} 17 L${x} 7 M${x+2} 17 L${x+6} 7" stroke="currentColor" stroke-width="1.2"/>`).join(''), d:'Line with pairs of short slashes: air signal, or air supply to an actuator.'},
- {id:'electric', name:'Electric signal', svg:'<line x1="4" y1="12" x2="136" y2="12" stroke="currentColor" stroke-width="1.2" stroke-dasharray="7 5"/>', d:'Dashed line: 4–20 mA and other wired signals.'},
- {id:'data', name:'Data link (software)', svg:'<line x1="4" y1="12" x2="136" y2="12" stroke="currentColor" stroke-width="1.2"/>'+[22,52,82,112].map(x=>`<circle cx="${x}" cy="12" r="3.2" fill="#fbfaf6" stroke="currentColor" stroke-width="1.2"/>`).join(''), d:'Line with small circles: links inside the control system, fieldbus and other digital communication.'},
- {id:'hydraulic', name:'Hydraulic signal', svg:'<line x1="4" y1="12" x2="136" y2="12" stroke="currentColor" stroke-width="1.2"/>'+[35,70,105].map(x=>`<path d="M${x} 4 V12 H${x+7}" fill="none" stroke="currentColor" stroke-width="1.2"/>`).join(''), d:'Line with L marks: hydraulic oil signal or supply.'},
+ {id:'utility', name:'Secondary or utility line', svg:'<line x1="4" y1="12" x2="136" y2="12" stroke="currentColor" stroke-width="1.4"/>', d:'Thinner solid line: utilities and minor process lines.'},
+ {id:'procconn', name:'Instrument process connection', svg:'<line x1="4" y1="12" x2="136" y2="12" stroke="currentColor" stroke-width="1"/>', d:'Thin solid line from the process to an instrument: the impulse line or tubing a transmitter or gauge reads through, for example from a vessel to its level transmitter or from an orifice plate to its flow transmitter. Never dashed: it is a connection to the process, not a signal.'},
+ {id:'electric', name:'Electric signal', svg:`<line x1="4" y1="12" x2="127" y2="12" stroke="currentColor" stroke-width="1.2" stroke-dasharray="${ED} ${EG}"/>` + HEAD, d:'Dashed line: a wired signal such as 4–20 mA, from a transmitter to a controller or from a controller to a valve. The arrow shows which way it runs.'},
+ {id:'data', name:'Software or data link', svg:'<line x1="4" y1="12" x2="127" y2="12" stroke="currentColor" stroke-width="1.2"/>'+[20,46,72,98].map(x=>`<circle cx="${x}" cy="12" r="3.2" fill="#fbfaf6" stroke="currentColor" stroke-width="1.2"/>`).join('') + HEAD, d:'Line with small circles: a link inside the control system with no wire of its own, such as one controller\'s output setting another controller\'s setpoint in a cascade. Also used for fieldbus and other digital links.'},
+ {id:'pneumatic', name:'Pneumatic signal', svg:'<line x1="4" y1="12" x2="127" y2="12" stroke="currentColor" stroke-width="1.2"/>'+[30,70,104].map(x=>`<path d="M${x-4} 17 L${x} 7 M${x+2} 17 L${x+6} 7" stroke="currentColor" stroke-width="1.2"/>`).join('') + HEAD, d:'Line with pairs of short slashes: an air signal, for example from an I/P converter to a valve actuator, or air supply to an actuator.'},
+ {id:'hydraulic', name:'Hydraulic signal', svg:'<line x1="4" y1="12" x2="127" y2="12" stroke="currentColor" stroke-width="1.2"/>'+[35,70,100].map(x=>`<path d="M${x} 4 V12 H${x+7}" fill="none" stroke="currentColor" stroke-width="1.2"/>`).join('') + HEAD, d:'Line with L marks: hydraulic oil signal or supply.'},
  {id:'capillary', name:'Capillary tube', svg:'<line x1="4" y1="12" x2="136" y2="12" stroke="currentColor" stroke-width="1.2"/>'+[35,70,105].map(x=>`<path d="M${x-4} 8 l8 8 M${x+4} 8 l-8 8" stroke="currentColor" stroke-width="1.2"/>`).join(''), d:'Line with crosses: filled capillary, for example on a remote diaphragm seal.'},
  {id:'mechanical', name:'Mechanical link', svg:'<line x1="4" y1="12" x2="136" y2="12" stroke="currentColor" stroke-width="1.2"/>'+[40,100].map(x=>`<circle cx="${x}" cy="12" r="3.4" fill="currentColor"/>`).join(''), d:'A mechanical connection such as a float linked to a valve. Legends differ on this one: often a line with dots. Check yours.'},
  {id:'tracing', name:'Heat tracing', svg:'<line x1="4" y1="9" x2="136" y2="9" stroke="currentColor" stroke-width="3"/><line x1="4" y1="17" x2="136" y2="17" stroke="currentColor" stroke-width="1" stroke-dasharray="4 3"/>', d:'Thin dashed line beside the pipe, marked ET (electric) or ST (steam).'},
@@ -77,8 +81,12 @@ A.data.glossary = [
  ['Instrument tag','The identifier of an instrument function, such as LIC-101: letters for variable and function, number for the loop.','module-5'],
  ['Loop number','The number shared by every device in one control or monitoring loop.','module-5'],
  ['Transmitter','A device that measures a process variable and sends a signal (for example 4–20 mA) to a control system.','module-5'],
+ ['Instrument process connection','The thin solid line joining an instrument to the process it measures, for example a level transmitter to its vessel. It stands for the tapping, impulse line or tubing, not a signal.','module-2'],
+ ['Impulse line','Small-bore tubing or pipe carrying process pressure from a tapping point to an instrument such as a pressure or differential pressure transmitter.','module-2'],
+ ['Software link','A link between functions inside a control system, such as one controller setting another\'s setpoint. Drawn as a line with small circles and an arrow; no cable or I/O channel exists.','module-6'],
  ['Indicator','A device or display that shows a value to a person.','module-5'],
  ['Controller','A device or software function that compares a measurement with its setpoint and adjusts an output to a final control element.','module-6'],
+ ['Cascade control','Two loops in series: an outer controller (a level controller, say) sets the setpoint of an inner one (a flow controller) that moves the valve.','module-6'],
  ['Switch','A device that changes state when a variable crosses a set point, such as LSHH.','module-5'],
  ['Process variable (PV)','The quantity being controlled, such as level or pressure, as measured.','module-6'],
  ['Setpoint (SP)','The value the controller is trying to hold the process variable at.','module-6'],

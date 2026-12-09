@@ -232,8 +232,9 @@ for (let mi = 1; mi <= 8; mi++) {
     });
   } else {
     test(`M${mi} quiz full score`, async () => {
+      const n: number = await page.evaluate(i => A.data.modules[i].quiz.length, mi - 1);
       await page.click('.quizhost [data-submit]'); await page.waitForTimeout(100);
-      await expect(page.locator('.quizhost .score')).toContainText('6 of 6');
+      await expect(page.locator('.quizhost .score')).toContainText(`${n} of ${n}`);
     });
   }
   test(`M${mi} exercise`, async () => {

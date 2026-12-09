@@ -118,25 +118,66 @@ L.pipingPage = () => ui.sheet({title:'Piping and ASME reference', desc:'Codes, s
  ${sec('pcfg', 'Piping configurations', `<div class="cfggrid">${P.config.map(c => `<figure class="cfg">${cfgSVG(c[3], c[0])}<figcaption><b>${esc(c[1])}</b><span>${esc(c[2])}</span></figcaption></figure>`).join('')}</div>`)}
  ${sec('pfaq', 'Frequently asked questions', `<div class="faqs">${D.pipingFAQ.map(f => `<details class="faq"><summary><b>${esc(f[0])}</b></summary><p style="padding:0 14px">${esc(f[1])}</p></details>`).join('')}</div>`)}
  ${sec('pline', 'Line styles and drawing conventions', `<p class="note warn">${esc(P.lineStyleNote)}</p>${tbl(['Example (one common convention)', 'Line', 'Typical representation'], P.lineStyles.map(l => `<tr><td>${lineStyleSVG(LSTY[l[0]] || {name:l[1]}, 150, 26)}</td><td><b>${esc(l[1])}</b></td><td>${esc(l[2])}</td></tr>`))}<p>To configure a project's own line styles, use the Settings tab of the <a href="#studio">drafting studio</a>.</p>`)}`);
-const LSTY = {main:{name:'Main process', width:2.8}, sec:{name:'Secondary', width:1.6}, util:{name:'Utility', width:1.3}, inst:{name:'Instrument', width:1}, elec:{name:'Electrical', width:1, dash:'7 4'}, pneu:{name:'Pneumatic', width:1, cross:true}, hyd:{name:'Hydraulic', width:1, ticks:true}, cap:{name:'Capillary', width:1, cross:true}, ug:{name:'Underground', width:1.8, dash:'12 5', text:'UG'}, ins:{name:'Insulated', width:2, envelope:'3 3'}, jack:{name:'Jacketed', width:1.2, double:true}, trace:{name:'Traced', width:2, trace:'6 3'}, fut:{name:'Future', width:1.6, dash:'10 6', text:'FUTURE'}, exist:{name:'Existing', width:1.2, text:'EXISTING'}, demo:{name:'Demolition', width:1.6, hatch:true, text:'REMOVE'}, vendor:{name:'Vendor package', width:1.6, dash:'14 3 2 3'}, inter:{name:'Interconnecting', width:2}, offpage:{name:'Off-page', width:2}, bl:{name:'Battery limit', width:1.2, dash:'14 4 3 4'}};
-function cfgSVG(k, id) {
-  const L_ = 'class="cl"', T = (x, y, t) => `<text x="${x}" y="${y}" class="ct">${t}</text>`;
-  const valve = (x, y) => `<svg x="${x - 10}" y="${y - 15}" width="20" height="20" viewBox="0 0 48 48">${SYMGEN('v_gate_none').body}</svg>`;
-  const pump = (x, y) => `<circle cx="${x}" cy="${y}" r="9" ${L_}/><path d="M${x} ${y - 9} H${x + 12}" ${L_}/>`;
-  const arr = (x, y, up) => up ? `<path d="M${x - 4} ${y + 5} L${x} ${y - 3} L${x + 4} ${y + 5} z" class="dot"/>` : `<path d="M${x - 4} ${y - 5} L${x} ${y + 3} L${x + 4} ${y - 5} z" class="dot"/>`;
+const LSTY = {main:{name:'Main process', width:2.8}, sec:{name:'Secondary', width:1.6}, util:{name:'Utility', width:1.3}, inst:{name:'Instrument process connection', width:1}, elec:{name:'Electrical', width:1, dash:'7 4', arrow:true}, pneu:{name:'Pneumatic', width:1, slash:true, arrow:true}, data:{name:'Software or data link', width:1, circles:true, arrow:true}, hyd:{name:'Hydraulic', width:1, ticks:true, arrow:true}, cap:{name:'Capillary', width:1, cross:true}, ug:{name:'Underground', width:1.8, dash:'12 5', text:'UG'}, ins:{name:'Insulated', width:2, envelope:'3 3'}, jack:{name:'Jacketed', width:1.2, double:true}, trace:{name:'Traced', width:2, trace:'6 3'}, fut:{name:'Future', width:1.6, dash:'10 6', text:'FUTURE'}, exist:{name:'Existing', width:1.2, text:'EXISTING'}, demo:{name:'Demolition', width:1.6, hatch:true, text:'REMOVE'}, vendor:{name:'Vendor package', width:1.6, dash:'14 3 2 3'}, inter:{name:'Interconnecting', width:2}, offpage:{name:'Off-page', width:2}, bl:{name:'Battery limit', width:1.2, dash:'14 4 3 4'}};
+/* Piping configuration sketches, built from connection points (drawkit.js): valves sit on their pipe in its direction,
+   the pipe stops at each valve body, branches end in a flow arrow, pumps' nozzles are connected. */
+function cfgDrawing(k, id) {
+  const K = A.drawkit.sheet(`${id} configuration`, { pipe: 'cl', elec: 'cl sig', head: 'dot', arrow: [6, 2.6], dash: [4, 3] }), T = (x, y, t) => K.put(`<text x="${x}" y="${y}" class="ct">${t}</text>`);
+  const valve = (vid, x, y, rot = 0, key = 'v_gate_none', size = 20) => K.sym(vid, key, 0, 0, size, size, rot, { pin: [24, 36, x, y] });
+  const end = (x, y, d) => K.put(`<path d="${{ d: `M${x - 4} ${y - 7} L${x} ${y} L${x + 4} ${y - 7} z`, u: `M${x - 4} ${y + 7} L${x} ${y} L${x + 4} ${y + 7} z`, r: `M${x - 7} ${y - 4} L${x} ${y} L${x - 7} ${y + 4} z` }[d]}" class="dot"/>`);
+  const pump = (pid, x, y) => K.shape(pid, 'equipment', { W: [x - 9, y], N: [x, y - 9] }, `<circle cx="${x}" cy="${y}" r="9" class="cl"/><path d="M${x - 5} ${y - 4} L${x + 5} ${y} L${x - 5} ${y + 4}" class="cl" style="stroke-width:1"/>`, { need: [] });
   const HL = {common:['COMMON HEADER (SHARED)', 0], dist:['SUPPLY HEADER → USERS', -1], 'return':['RETURN HEADER ← USERS', 1], venth:['VENT HDR → SAFE LOCATION', 1], drainh:['DRAIN HDR (SLOPED) → DRAIN', 1], flareh:['FLARE HDR → KO DRUM', 1]};
-  let s = '';
-  if (k === 'header') { const h = HL[id], dir = h ? h[1] : 0; s = `<path d="M10 30 H190" class="cl thick${id !== 'header' ? ' hl' : ''}"/>${id === 'drainh' ? '<path d="M150 22 l30 6" class="cl"/>' : ''}${[40, 80, 120, 160].map(x => `<path d="M${x} 30 V80" ${L_}/>${valve(x, 64)}${dir ? arr(x, 44, dir > 0) : ''}`).join('')}${T(12, 22, h ? h[0] : 'HEADER')}`; if (id === 'header') s = s.replace('class="cl thick"', 'class="cl thick hl"'); }
-  if (k === 'branch') s = `<path d="M10 40 H190" class="cl thick${id === 'mainrun' ? ' hl' : ''}"/><path d="M100 40 V90" class="cl${id === 'branch' ? ' hl' : ''}"/><circle cx="100" cy="40" r="${id === 'branchconn' ? 7 : 2.5}" class="${id === 'branchconn' ? 'cl hl' : 'dot'}"/>${T(12, 32, 'MAIN RUN')}${T(106, 80, 'BRANCH')}${id === 'branchconn' ? T(112, 32, 'TEE / OLET') : ''}`;
-  if (k === 'manifold') s = `<path d="M20 30 H180" class="cl thick hl"/>${[40, 65, 90, 115, 140, 165].map(x => `<path d="M${x} 30 V72" ${L_}/>${valve(x, 55)}`).join('')}${T(20, 22, 'MANIFOLD')}`;
-  if (k === 'tiein') s = `<path d="M10 50 H190" ${L_}/><path d="M100 10 V95" class="cl bl"/><path d="M92 50 l8 -12 l8 12 z" class="cl hl" style="fill:var(--paper,#fff)"/>${T(110, 66, 'TP-01')}${T(12, 42, 'EXISTING')}${T(140, 42, 'NEW')}`;
-  if (k === 'nozzle') s = `<rect x="120" y="15" width="60" height="75" rx="18" ${L_}/><path d="M20 50 H104" ${L_}/><path d="M104 42 V58 M110 42 V58" class="cl${id === 'equipconn' ? ' hl' : ''}"/><path d="M110 50 H120" class="cl${id === 'nozzle' ? ' hl' : ''}"/>${T(124, 44, 'N1')}${T(20, 42, id === 'equipconn' ? 'FLANGED JOINT' : 'NOZZLE N1')}`;
-  if (k === 'bypass') s = `<path d="M10 70 H190" ${L_}/><path d="M50 70 V30 H150 V70" class="cl hl"/>${valve(70, 70)}${valve(130, 70)}<svg x="90" y="15" width="20" height="20" viewBox="0 0 48 48">${SYMGEN('v_globe_none').body}</svg><svg x="91" y="61" width="18" height="18" viewBox="0 0 48 48">${SYMGEN('v_globe_diaph').body}</svg>${T(85, 24, 'BYPASS (NC)')}`;
-  if (k === 'crossover') s = `<path d="M10 30 H190 M10 80 H190" ${L_}/><path d="M100 30 V80" class="cl hl"/>${valve(100, 62)}${T(106, 58, 'CROSSOVER')}${T(12, 24, 'TRAIN A')}${T(12, 94, 'TRAIN B')}`;
-  if (k === 'suction') s = `<path d="M10 30 H190" class="cl thick hl"/>${[60, 140].map(x => `<path d="M${x} 30 V70 H${x + 10}" ${L_}/>${pump(x + 19, 70)}`).join('')}${T(12, 22, 'SUCTION HEADER')}`;
-  if (k === 'discharge') s = `<path d="M10 25 H190" class="cl thick hl"/>${[50, 130].map(x => `${pump(x, 80)}<path d="M${x + 12} 71 V25" ${L_}/>`).join('')}${T(12, 18, 'DISCHARGE HEADER')}`;
-  return `<svg viewBox="0 0 200 100" class="cfgsvg" role="img" aria-label="${esc(id)} arrangement">${s}</svg>`;
+  if (k === 'header') {
+    const h = HL[id], dir = h ? h[1] : 0, H = K.line('pipe', K.open(10, 30, 'header'), K.open(190, 30, 'header'), { cls: 'cl thick hl' });
+    for (const x of [40, 80, 120, 160]) { const v = valve('V' + x, x, 60, 90); K.line('pipe', K.on(H, x, 30), v.p('W')); K.line('pipe', v.p('E'), K.open(x, 84, dir > 0 ? 'from a user' : 'to a user')); if (dir) end(x, dir > 0 ? 78 : 86, dir > 0 ? 'u' : 'd'); }
+    if (id === 'drainh') K.put('<path d="M150 22 l30 6" class="cl"/>');
+    T(12, 22, h ? h[0] : 'HEADER');
+  }
+  if (k === 'branch') {
+    const H = K.line('pipe', K.open(10, 40, 'main run'), K.open(190, 40, 'main run'), { cls: `cl thick${id === 'mainrun' ? ' hl' : ''}` });
+    K.line('pipe', K.on(H, 100, 40), K.open(100, 90, 'branch'), { cls: `cl${id === 'branch' ? ' hl' : ''}` }); end(100, 92, 'd');
+    K.put(`<circle cx="100" cy="40" r="${id === 'branchconn' ? 7 : 2.5}" class="${id === 'branchconn' ? 'cl hl' : 'dot'}"/>`); T(12, 32, 'MAIN RUN'); T(106, 80, 'BRANCH'); if (id === 'branchconn') T(112, 32, 'TEE / OLET');
+  }
+  if (k === 'manifold') {
+    const H = K.line('pipe', K.open(20, 30, 'manifold'), K.open(180, 30, 'manifold'), { cls: 'cl thick hl' });
+    for (const x of [40, 65, 90, 115, 140, 165]) { const v = valve('V' + x, x, 52, 90, 'v_gate_none', 18); K.line('pipe', K.on(H, x, 30), v.p('W')); K.line('pipe', v.p('E'), K.open(x, 76, 'connection')); end(x, 78, 'd'); }
+    T(20, 22, 'MANIFOLD');
+  }
+  if (k === 'tiein') { K.line('pipe', K.open(10, 50, 'existing'), K.open(190, 50, 'new')); K.put('<path d="M100 10 V95" class="cl bl"/><path d="M92 50 l8 -12 l8 12 z" class="cl hl" style="fill:var(--paper,#fff)"/>'); T(110, 66, 'TP-01'); T(12, 42, 'EXISTING'); T(140, 42, 'NEW'); }
+  if (k === 'nozzle') {
+    const ves = K.shape('V-1', 'equipment', { N1: [120, 50] }, '<rect x="120" y="15" width="60" height="75" rx="18" class="cl"/>', { need: ['N1'] });
+    const fl = K.shape('FLANGE', 'fitting', { W: [104, 50], E: [110, 50] }, `<path d="M104 42 V58 M110 42 V58" class="cl${id === 'equipconn' ? ' hl' : ''}"/>`, { need: ['W', 'E'] });
+    K.line('pipe', K.open(20, 50, 'from the line'), fl.p('W')); K.line('pipe', fl.p('E'), ves.p('N1'), { cls: `cl${id === 'nozzle' ? ' hl' : ''}` });
+    T(124, 44, 'N1'); T(20, 42, id === 'equipconn' ? 'FLANGED JOINT' : 'NOZZLE N1');
+  }
+  if (k === 'bypass') {
+    /* main run through the control valve station, bypass below with a normally closed globe valve */
+    const b1 = valve('B1', 65, 40), b2 = valve('B2', 135, 40), cv = valve('CV', 100, 40, 0, 'v_globe_diaph', 18), gl = valve('BYP', 100, 82, 0, 'v_globe_none');
+    const ic = K.inst('IC', 150, 12, 8, 'dcs', { svg: '<rect x="142" y="4" width="16" height="16" class="cl" style="fill:var(--paper,#fff)"/><circle cx="150" cy="12" r="8" class="cl"/><path d="M142 12 H158" class="cl" style="stroke-width:1"/>' });
+    const up = K.line('pipe', K.open(10, 40, 'upstream'), b1.p('W')); K.line('pipe', b1.p('E'), cv.p('W')); K.line('pipe', cv.p('E'), b2.p('W')); const dn = K.line('pipe', b2.p('E'), K.open(190, 40, 'downstream'));
+    K.line('pipe', K.on(up, 35, 40), gl.p('W'), { steps: 'V82', cls: 'cl hl' }); K.line('pipe', gl.p('E'), K.on(dn, 165, 40), { steps: 'H165', cls: 'cl hl' });
+    K.line('elec', ic.p('W'), cv.p('A'), { steps: 'H100' });
+    T(70, 98, 'BYPASS (NC)');
+  }
+  if (k === 'crossover') {
+    const A_ = K.line('pipe', K.open(10, 30, 'train A'), K.open(190, 30, 'train A')), B_ = K.line('pipe', K.open(10, 80, 'train B'), K.open(190, 80, 'train B')), v = valve('X', 100, 55, 90);
+    K.line('pipe', K.on(A_, 100, 30), v.p('W'), { cls: 'cl hl' }); K.line('pipe', v.p('E'), K.on(B_, 100, 80), { cls: 'cl hl' });
+    T(110, 58, 'CROSSOVER'); T(12, 24, 'TRAIN A'); T(12, 94, 'TRAIN B');
+  }
+  if (k === 'suction') {
+    const H = K.line('pipe', K.open(10, 30, 'from the source'), K.open(190, 30, 'header continues'), { cls: 'cl thick hl' });
+    for (const x of [60, 140]) { const p = pump('P' + x, x + 19, 70); K.line('pipe', K.on(H, x, 30), p.p('W'), { steps: 'V70' }); K.line('pipe', p.p('N'), K.open(x + 40, 52, 'to discharge'), { steps: 'V52' }); end(x + 44, 52, 'r'); }
+    T(12, 22, 'SUCTION HEADER');
+  }
+  if (k === 'discharge') {
+    const H = K.line('pipe', K.open(10, 25, 'header'), K.open(190, 25, 'to the destination'), { cls: 'cl thick hl' });
+    for (const x of [50, 130]) { const p = pump('P' + x, x, 80); K.line('pipe', p.p('N'), K.on(H, x, 25)); K.line('pipe', K.open(x - 30, 80, 'suction'), p.p('W')); end(x - 13, 80, 'r'); }
+    end(188, 25, 'r'); T(12, 18, 'DISCHARGE HEADER');
+  }
+  return { svg: `<svg viewBox="0 0 200 100" class="cfgsvg" role="img" aria-label="${esc(id)} arrangement">${K.svg()}</svg>`, net: K.net };
 }
+L.cfgDrawing = cfgDrawing;
+const cfgSVG = (k, id) => cfgDrawing(k, id).svg;
 L.pipingInit = root => {
   const nps = A.$('#xs-nps', root), sch = A.$('#xs-sch', root);
   const fill = () => { const s = P.dims.sizes.find(x => x[0] === nps.value); sch.innerHTML = Object.keys(s[3]).map(k => `<option value="${k}" ${k === '40' ? 'selected' : ''}>${k === 'XXS' ? 'XXS' : 'Sch ' + k}</option>`).join(''); };

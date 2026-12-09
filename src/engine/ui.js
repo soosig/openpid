@@ -1,6 +1,7 @@
 /* Converted from the original OpenPID js/ui.js into an ES module. */
 import { A } from './kernel.js';
-import { symSVG, symAt } from './symbols/index.js';
+import { symSVG } from './symbols/index.js';
+import { heroDrawing } from './hero.js';
 /* Shared UI: sheets, modal, cards, quizzes, exercises and lesson widgets. */
 {
 const D = A.data, esc = A.esc;
@@ -89,7 +90,7 @@ ui.rubricHTML = (ex, r) => `<h3 class="h4">${r.score} of ${r.total} key points m
 
 /* ---------- lesson widgets ---------- */
 const W = ui.widgets = {};
-W.pfdcompare = () => `<div class="compare"><figure><figcaption>PFD (process flow diagram)</figcaption><svg viewBox="0 0 420 230" class="mini" role="img" aria-label="Simple PFD of feed drum, pump and cooler"><rect x="60" y="60" width="120" height="56" rx="24" class="eqo"/><text x="120" y="93" class="lbl b" text-anchor="middle">V-101</text><path d="M10 80 H60 M150 60 V30 H400 M120 116 V170 H190" class="pipe"/><circle cx="210" cy="170" r="20" class="eqo"/><text x="210" y="205" class="lbl" text-anchor="middle">P-101</text><path d="M230 170 H280" class="pipe"/><circle cx="300" cy="170" r="20" class="eqo"/><path d="M284 178 l8 -16 l8 16 l8 -16" class="eqo"/><text x="300" y="205" class="lbl" text-anchor="middle">E-101</text><path d="M320 170 H400" class="pipe"/>${[[30,80,1],[300,30,2],[255,170,3],[370,170,4]].map(([x,y,n]) => `<g><polygon points="${x-9},${y-21} ${x+9},${y-21} ${x+9},${y-9} ${x},${y-4} ${x-9},${y-9}" class="stream"/><text x="${x}" y="${y-11}" text-anchor="middle" class="lbl sm">${n}</text></g>`).join('')}</svg>
+W.pfdcompare = () => `<div class="compare"><figure><figcaption>PFD (process flow diagram)</figcaption><svg viewBox="0 0 420 230" class="mini" role="img" aria-label="Simple PFD of feed drum, pump and cooler"><rect x="60" y="60" width="120" height="56" rx="24" class="eqo"/><text x="120" y="93" class="lbl b" text-anchor="middle">V-101</text><path d="M10 80 H${(84 - Math.sqrt(24 ** 2 - 4 ** 2)).toFixed(3)} M150 60 V30 H400 M120 116 V170 H190" class="pipe"/><circle cx="210" cy="170" r="20" class="eqo"/><text x="210" y="205" class="lbl" text-anchor="middle">P-101</text><path d="M230 170 H280" class="pipe"/><circle cx="300" cy="170" r="20" class="eqo"/><path d="M284 178 l8 -16 l8 16 l8 -16" class="eqo"/><text x="300" y="205" class="lbl" text-anchor="middle">E-101</text><path d="M320 170 H400" class="pipe"/>${[[30,80,1],[300,30,2],[255,170,3],[370,170,4]].map(([x,y,n]) => `<g><polygon points="${x-9},${y-21} ${x+9},${y-21} ${x+9},${y-9} ${x},${y-4} ${x-9},${y-9}" class="stream"/><text x="${x}" y="${y-11}" text-anchor="middle" class="lbl sm">${n}</text></g>`).join('')}</svg>
  <table class="tbl small"><thead><tr><th>Stream</th><th class="num">1</th><th class="num">2</th><th class="num">3</th><th class="num">4</th></tr></thead><tbody><tr><td>Flow, m³/h*</td><td class="num">52</td><td class="num">—</td><td class="num">30</td><td class="num">30</td></tr><tr><td>Temp., °C*</td><td class="num">70</td><td class="num">70</td><td class="num">70</td><td class="num">40</td></tr><tr><td>Press., barg*</td><td class="num">8.5</td><td class="num">8.0</td><td class="num">14</td><td class="num">12</td></tr></tbody></table><p class="small">* invented sample numbers. One pump, no valves, stream data linked to a balance.</p></figure>
  <figure><figcaption>P&ID of the same system (PID-TRAIN-001)</figcaption><a href="#drawing" class="thumb">${ui.inert(A.pid.sheetSVG().replace('viewBox="0 0 1720 1000"', 'viewBox="20 40 1290 720"'))}<span class="sr">Open the practice P&amp;ID</span></a><p class="small">Two pumps, every valve, three control loops, relief to flare, a high-high level trip, line numbers and a title block. Open it to explore.</p></figure></div>`;
 const TB = [['Drawing number','PID-TRAIN-001','The unique identifier. Every reference to this drawing uses it; off-page connectors on other sheets point to it.'],['Revision','A','Which issue this is. Compare with document control before relying on it. Changes are listed in the revision table and often clouded on the sheet.'],['Title','FEED SEPARATION AND LIQUID TRANSFER SYSTEM','What part of the plant the sheet covers.'],['Status','EDUCATIONAL SAMPLE — NOT FOR CONSTRUCTION OR OPERATION','What the drawing is fit for. Real statuses include issued for review, issued for construction and as-built.'],['Scale','NTS','Not to scale. P&IDs are schematic; never measure distances from them.'],['Sheet','1 OF 1','Position in a multi-sheet set.'],['Date','2026-11-30','Issue date of this revision.'],['Prepared by','P&ID ENGINEERING ACADEMY','Who produced it. Real title blocks also show checked and approved signatures.']];
@@ -104,7 +105,21 @@ W.nozzles = () => `<div class="nozfig"><svg viewBox="0 0 320 260" class="mini" r
 W.bubbles = () => `<div class="minis">${D.bubbles.map(b => `<div class="mini-c">${symSVG(b[0], 48, 48)}<b>${esc(b[1])}</b><span>${esc(b[2])}</span></div>`).join('')}</div>`;
 W.eqgroup = cat => `<div class="folds">${D.equipment.filter(e => e.cat === cat).map(ui.equipmentFold).join('')}</div>`;
 W.valvegroup = fams => `<div class="folds">${D.valves.filter(v => fams.split(',').includes(v.family)).map(ui.valveFold).join('')}</div>`;
-W.cvstation = () => `<figure class="cvs"><svg viewBox="0 0 520 170" class="mini" role="img" aria-label="Control valve station with block valves, bypass and drains"><path d="M10 70 H510" class="pipe"/><path d="M60 70 V140 H460 V70" class="pipe"/>${symAt('eq_valve', 120, 70, 34, 17)}${symAt('eq_cv', 260, 63, 44, 44)}${symAt('eq_valve', 400, 70, 34, 17)}${symAt('eq_globe', 260, 140, 34, 17)}<path d="M180 70 V100 M340 70 V100" class="pipe thinp"/>${symAt('eq_valve', 180, 92, 18, 9, 90)}${symAt('eq_valve', 340, 92, 18, 9, 90)}<text x="120" y="52" class="lbl" text-anchor="middle">Block</text><text x="400" y="52" class="lbl" text-anchor="middle">Block</text><text x="260" y="22" class="lbl b" text-anchor="middle">Control valve</text><text x="260" y="164" class="lbl" text-anchor="middle">Bypass (globe, normally closed)</text><text x="180" y="120" class="lbl sm" text-anchor="middle">drain</text><text x="340" y="120" class="lbl sm" text-anchor="middle">drain</text></svg></figure>`;
+/* the control valve station, built from connection points: the controller's wired signal reaches the actuator, the
+   pipe stops at every valve body, the drains end in caps */
+ui.cvStation = () => {
+  const K = A.drawkit.sheet('control valve station', { pipe: 'pipe', minor: 'pipe thinp', elec: 'sig', head: 'arrowf', arrow: [7, 3] });
+  const vb = (id, key, x, y, w, h, rot = 0) => K.sym(id, key, 0, 0, w, h, rot, { pin: [24, 12, x, y] });
+  const b1 = vb('BLOCK-1', 'eq_valve', 120, 70, 34, 17), b2 = vb('BLOCK-2', 'eq_valve', 400, 70, 34, 17), by = vb('BYPASS', 'eq_globe', 260, 140, 34, 17);
+  const cv = K.sym('CV', 'eq_cv', 0, 0, 44, 44, 0, { pin: [24, 31.75, 260, 70] }), fic = K.inst('FIC', 196, 24, 14, 'dcs', { svg: '<rect x="182" y="10" width="28" height="28" class="bub"/><circle cx="196" cy="24" r="14" class="bub"/><line x1="182" x2="210" y1="24" y2="24" class="bubl"/><text x="196" y="21" class="tagt" text-anchor="middle">FIC</text><text x="196" y="35" class="tagn" text-anchor="middle">1</text>' });
+  const up = K.line('pipe', K.open(10, 70, 'upstream'), b1.p('W')), mid1 = K.line('pipe', b1.p('E'), cv.p('W')), mid2 = K.line('pipe', cv.p('E'), b2.p('W')), dn = K.line('pipe', b2.p('E'), K.open(510, 70, 'downstream'));
+  K.line('pipe', K.on(up, 60, 70), by.p('W'), { steps: 'V140' }); K.line('pipe', by.p('E'), K.on(dn, 460, 70), { steps: 'H460' });
+  for (const [x, l] of [[180, mid1], [340, mid2]]) { const d = vb('DRAIN-' + x, 'eq_valve', x, 92, 18, 9, 90); K.line('minor', K.on(l, x, 70), d.p('W')); K.line('minor', d.p('E'), K.open(x, 108, 'capped drain')); K.put(`<path d="M${x - 6} 108 H${x + 6}" class="pipe thinp"/>`); }
+  K.line('elec', fic.p('E'), cv.p('A'), { steps: 'H260' });
+  K.put('<text x="120" y="52" class="lbl" text-anchor="middle">Block</text><text x="400" y="52" class="lbl" text-anchor="middle">Block</text><text x="272" y="22" class="lbl b">Control valve</text><text x="272" y="36" class="lbl sm">signal from the controller</text><text x="260" y="164" class="lbl" text-anchor="middle">Bypass (globe, normally closed)</text><text x="180" y="124" class="lbl sm" text-anchor="middle">drain</text><text x="340" y="124" class="lbl sm" text-anchor="middle">drain</text>');
+  return { svg: `<svg viewBox="0 0 520 170" class="mini loopsvg" role="img" aria-label="Control valve station with block valves, bypass and drains">${K.svg()}</svg>`, net: K.net };
+};
+W.cvstation = () => `<figure class="cvs">${ui.cvStation().svg}</figure>`;
 W.letters = () => `<div class="lettergrid"><div><h3>First letter: measured or initiating variable</h3><table class="ltab"><tbody>${D.letters.first.map(r => `<tr><td class="L">${r[0]}</td><td>${esc(r[1])}</td></tr>`).join('')}</tbody></table></div><div><h3>Modifier after the first letter</h3><table class="ltab"><tbody>${D.letters.mod.map(r => `<tr><td class="L">${r[0]}</td><td>${esc(r[1])}</td></tr>`).join('')}</tbody></table><h3>Succeeding letters: function</h3><table class="ltab"><tbody>${D.letters.succ.map(r => `<tr><td class="L">${r[0]}</td><td>${esc(r[1])}</td></tr>`).join('')}</tbody></table><h3>Limits on alarms and switches</h3><table class="ltab"><tbody>${D.letters.lim.map(r => `<tr><td class="L">${r[0]}</td><td>${esc(r[1])}</td></tr>`).join('')}</tbody></table></div></div><p class="small">Original summary written with ANSI/ISA-5.1-2024 as a reference point; it does not reproduce the standard's tables. "User's choice" letters are defined on each project's legend.</p>`;
 W.decoder = (val = 'LIC-101') => `<div class="decoder" data-decoder="1"><label for="dec-${uid + 1}">Instrument or valve tag</label><div class="decrow"><input id="dec-${++uid}" class="decin" value="${esc(val)}" autocomplete="off" spellcheck="false"><button type="button" class="btn ghost" data-ask-tag="1">Ask the assistant</button></div><div class="presets">${['LT-101','LIC-101','LSHH-305','PDT-110','FT-101','FIC-101A','TT-201','PIC-301','LSH-401','FCV-101','PSV-501','AIT-601','ESDV-101','BDV-101','ZSC-101','LZT-5'].map(p => `<button type="button" class="pre" data-pre="${p}">${p}</button>`).join('')}</div><div class="decout" aria-live="polite">${ui.decodedHTML(A.decoder.decode(val))}</div></div>`;
 ui.decodedHTML = d => {
@@ -124,26 +139,70 @@ const LOOPS = {
   ['t','FE-201 (orifice plate) and FT-201 measure the flow: 42 m³/h.'],['s1','FT-201 sends its signal to FIC-201: 42 of a 0–80 m³/h range ≈ 12.4 mA.'],['c','FIC-201 compares 42 m³/h with its setpoint of 50 m³/h: the flow is 8 m³/h low.'],['s2','FIC-201 (direct acting with this fail-closed valve) raises its output from 45% to 53%.'],['v','FCV-201 opens further. Flow rises to 50 m³/h and the loop settles. Flow loops are fast: seconds.']]},
  pressure:{title:'Pressure control loop', t:['PT','301'], c:['PIC','301'], v:'PCV-301', fail:'FO', item:'vessel', line:'Gas outlet', steps:[
   ['t','PT-301 measures the vessel pressure: 8.6 barg.'],['s1','PT-301 sends its signal to PIC-301: 8.6 of a 0–16 barg range ≈ 12.6 mA.'],['c','PIC-301 compares 8.6 barg with its setpoint of 8.0 barg: 0.6 bar high.'],['s2','PCV-301 is fail open (air to close), so to open it the controller must reduce its output: PIC-301 (reverse acting) lowers output from 55% to 48%.'],['v','PCV-301 opens further, more gas leaves, and pressure falls back to 8.0 barg.']]},
- temperature:{title:'Temperature control loop', t:['TT','401'], c:['TIC','401'], v:'TCV-401', fail:'FO', item:'exchanger', line:'Cooling water return', steps:[
+ temperature:{title:'Temperature control loop', t:['TT','401'], c:['TIC','401'], v:'TCV-401', fail:'FO', item:'exchanger', line:'Cooling water in', steps:[
   ['t','TT-401, in a thermowell after the cooler, measures product temperature: 46 °C.'],['s1','TT-401 sends its signal to TIC-401: 46 of a 0–100 °C range ≈ 11.4 mA.'],['c','TIC-401 compares 46 °C with its setpoint of 40 °C: 6 °C too hot.'],['s2','TCV-401 is fail open, so TIC-401 (reverse acting) lowers its output from 50% to 38% to open it.'],['v','More cooling water flows, the product cools toward 40 °C. Temperature loops are slow: minutes.']]},
  level:{title:'Level control loop', t:['LT','501'], c:['LIC','501'], v:'LCV-501', fail:'FC', item:'drum', line:'Liquid outlet', steps:[
-  ['t','LT-501 measures the drum level: 62%.'],['s1','LT-501 sends its signal to LIC-501: 62% of range ≈ 13.9 mA.'],['c','LIC-501 compares 62% with its setpoint of 50%: 12% high.'],['s2','LCV-501 is fail closed (air to open), so LIC-501 (direct acting) raises its output from 40% to 52%.'],['v','LCV-501 opens, more liquid leaves, and the level returns to 50%.']]},
+  ['t','LT-501, a differential-pressure transmitter tapped above and below the liquid, measures the drum level: 62%.'],['s1','LT-501 sends its signal to LIC-501: 62% of range ≈ 13.9 mA.'],['c','LIC-501 compares 62% with its setpoint of 50%: 12% high.'],['s2','LCV-501 is fail closed (air to open), so LIC-501 (direct acting) raises its output from 40% to 52%.'],['v','LCV-501 opens, more liquid leaves, and the level returns to 50%.']]},
 };
-const loopSVG = (k, L) => { const item = {orifice:`<path d="M150 104 V136 M156 104 V136" class="eqo"/><text x="153" y="152" class="lbl sm" text-anchor="middle">FE-201</text>`, vessel:`<rect x="20" y="30" width="80" height="120" rx="28" class="eqo"/><text x="60" y="95" class="lbl b" text-anchor="middle">V-301</text>`, exchanger:`<rect x="10" y="98" width="110" height="44" rx="22" class="eqo"/><path d="M30 106 H100 A8 8 0 0 1 100 134 H30" class="eqo"/><text x="65" y="160" class="lbl b" text-anchor="middle">E-401</text>`, drum:`<clipPath id="lc-${k}"><rect x="10" y="40" width="110" height="80" rx="30" ry="40"/></clipPath><rect x="10" y="82" width="110" height="38" clip-path="url(#lc-${k})" class="liqs"/><rect x="10" y="40" width="110" height="80" rx="30" ry="40" class="eqo"/><text x="65" y="64" class="lbl b" text-anchor="middle">V-501</text>`}[L.item];
-  const ly = L.item === 'drum' ? 150 : 120;
-  const tap = {drum:'M120 80 H200 V58', vessel:'M100 60 H200 V58', orifice:'M200 120 V58', exchanger:'M200 120 V58'}[L.item];
-  const line = {drum:'M65 120 V150 H540', vessel:'M100 120 H540', orifice:'M20 120 H540', exchanger:'M120 120 H540'}[L.item];
-  return `<svg viewBox="0 0 560 180" class="mini loopsvg" role="img" aria-label="${esc(L.title)}">${item}<path d="${line}" class="pipe"/><path d="M540 ${ly} l-9 -4.5 v9 z" class="arrowf"/>
-   <text x="490" y="${ly - 8}" class="lbl sm" text-anchor="middle">${esc(L.line)}</text><path d="${tap}" class="thinl" fill="none"/>
-   <g data-part="t"><circle cx="200" cy="40" r="18" class="bub"/><text x="200" y="38" class="tagt" text-anchor="middle">${L.t[0]}</text><text x="200" y="50" class="tagn" text-anchor="middle">${L.t[1]}</text></g>
-   <g data-part="s1"><path d="M218 40 H302" class="sig"/></g>
-   <g data-part="c"><rect x="302" y="22" width="36" height="36" class="bub"/><circle cx="320" cy="40" r="18" class="bub"/><line x1="302" x2="338" y1="40" y2="40" class="bubl"/><text x="320" y="36" class="tagt" text-anchor="middle">${L.c[0]}</text><text x="320" y="52" class="tagn" text-anchor="middle">${L.c[1]}</text></g>
-   <g data-part="s2"><path d="M338 40 H420 V${ly - 22}" class="sig"/></g>
-   <g data-part="v" transform="translate(420 ${ly})"><path d="M-14 -8 L0 0 L-14 8 Z M14 -8 L0 0 L14 8 Z" class="vb"/><path d="M0 0 V-20 M-12 -20 A12 9 0 0 1 12 -20 Z" class="vb"/><text x="0" y="24" class="lbl b" text-anchor="middle">${esc(L.v)} ${L.fail}</text></g></svg>`; };
-W.loops = () => `<div class="loops">${Object.entries(LOOPS).map(([k, L]) => `<div class="loopdemo" data-loop="${k}" data-s="0"><h3 class="h4">${esc(L.title)}</h3>${loopSVG(k, L)}<div class="lstep" aria-live="polite"></div><div class="btnrow"><button type="button" class="btn ghost" data-lprev="1">Back</button><button type="button" class="btn" data-lnext="1">Next</button></div></div>`).join('')}</div><p class="small">All values are simulated teaching numbers.</p>`;
+/* Each loop is drawn from connection points (drawkit.js): the transmitter meets the process through a solid process
+   connection, wired signals are dashed with an arrow, and the valve's actuator receives the controller's signal. */
+const loopValve = (S, x, y, L) => S.shape('V', 'ctrlvalve', { W: [x - 14, y], E: [x + 14, y], A: [x, y - 29] }, `<g data-part="v" transform="translate(${x} ${y})"><path d="M-14 -8 L0 0 L-14 8 Z M14 -8 L0 0 L14 8 Z" class="vb"/><path d="M0 0 V-20 M-12 -20 A12 9 0 0 1 12 -20 Z" class="vb"/><text x="0" y="24" class="lbl b" text-anchor="middle">${esc(L.v)} ${L.fail}</text></g>`);
+const flowEnd = (S, x, y, dir = 1) => S.put(`<path d="M${x} ${y} l${-9 * dir} -4.5 v9 z" class="arrowf"/>`);
+function loopDrawing(k) {
+  const L = LOOPS[k], S = A.drawkit.sheet(`${L.title} diagram`, { pipe: 'pipe', conn: 'thinl', elec: 'sig', head: 'arrowf', arrow: [8, 3.5] });
+  /* the level transmitter sits between its two taps, so that loop's instrument row is lower */
+  const ty = k === 'level' ? 84 : 40, T = S.inst('T', 200, ty, 18, 'field'), C = S.inst('C', 320, ty, 18, 'dcs');
+  let taps, V, ly;
+  if (k === 'flow') {
+    ly = 120;
+    /* orifice plate between two flanges; the transmitter's impulse line starts on the plate */
+    const fe = S.shape('FE', 'element', { W: [195, 120], E: [205, 120], T: [200, 104] }, `<path d="M195 120 H205" class="pipe"/><path d="M195 104 V136 M205 104 V136 M200 104 V115 M200 125 V136" class="eqo"/><text x="200" y="152" class="lbl sm" text-anchor="middle">FE-201</text>`);
+    V = loopValve(S, 420, ly, L);
+    S.line('pipe', S.open(20, ly, 'from upstream'), fe.p('W')); S.line('pipe', fe.p('E'), V.p('W')); S.line('pipe', V.p('E'), S.open(540, ly, 'downstream')); flowEnd(S, 540, ly);
+    taps = [[fe.p('T'), 'S']];
+  } else if (k === 'pressure') {
+    /* a gas receiver: the gas leaves through a top nozzle, and the transmitter has a top tap of its own */
+    ly = 95;
+    const ves = S.shape('V-301', 'equipment', { F: [70, 162], O: [225, 112], T: [200, 112] }, `<rect x="20" y="112" width="240" height="50" rx="25" class="eqo"/><text x="120" y="142" class="lbl b" text-anchor="middle">V-301</text><text x="78" y="176" class="lbl sm">Feed</text>`, { need: ['F', 'O', 'T'] });
+    V = loopValve(S, 420, ly, L);
+    S.line('pipe', S.open(70, 178, 'feed'), ves.p('F')); S.line('pipe', ves.p('O'), V.p('W'), { steps: 'V' + ly }); S.line('pipe', V.p('E'), S.open(540, ly, 'gas outlet')); flowEnd(S, 540, ly);
+    taps = [[ves.p('T'), 'S']];
+  } else if (k === 'temperature') {
+    /* product (shell side) is measured after the cooler; the valve throttles the cooling water (tube side) */
+    ly = 152;
+    const ex = S.sym('E-401', 'shelltube', 105, 103, 150, 72);
+    V = loopValve(S, 420, ly, L);
+    const prod = S.line('pipe', ex.p('S'), S.open(360, 143, 'product to storage'), { steps: 'V143' }); flowEnd(S, 360, 143);
+    S.line('pipe', S.open(540, ly, 'cooling water supply'), V.p('E')); flowEnd(S, 531, ly, -1);
+    S.line('pipe', V.p('W'), ex.p('S2'), { steps: 'H' + ex.p('S2').x });
+    S.line('pipe', S.open(ex.p('N').x, 18, 'hot product'), ex.p('N')); S.line('pipe', ex.p('N2'), S.open(ex.p('N2').x, 18, 'cooling water return'));
+    S.put(`<path d="M${ex.p('N').x} 60 l-4.5 -9 h9 z" class="arrowf"/><path d="M${ex.p('N2').x} 18 l-4.5 9 h9 z" class="arrowf"/><text x="${ex.p('N').x + 8}" y="24" class="lbl sm">Hot product</text><text x="${ex.p('N2').x - 7}" y="24" class="lbl sm" text-anchor="end">CW out</text><text x="120" y="80" class="lbl b">E-401</text><text x="300" y="136" class="lbl sm" text-anchor="middle">Product</text>`);
+    taps = [[S.on(prod, 200, 143), 'S']];
+  } else {
+    /* a differential-pressure transmitter: the low-pressure side is tapped in the vapour space, the high-pressure side
+       below the lowest level it must measure */
+    ly = 150;
+    const drum = S.shape('V-501', 'equipment', { F: [50, 30], O: [65, 136], LP: [120, 54], HP: [120, 114] }, `<clipPath id="lc-${k}"><rect x="10" y="30" width="110" height="106" rx="30" ry="22"/></clipPath><rect x="10" y="82" width="110" height="54" clip-path="url(#lc-${k})" class="liqs"/><rect x="10" y="30" width="110" height="106" rx="30" ry="22" class="eqo"/><text x="65" y="70" class="lbl b" text-anchor="middle">V-501</text><text x="58" y="20" class="lbl sm">Feed</text>`, { need: ['F', 'O', 'LP', 'HP'] });
+    V = loopValve(S, 420, ly, L);
+    S.line('pipe', S.open(50, 12, 'feed'), drum.p('F')); S.line('pipe', drum.p('O'), V.p('W'), { steps: 'V' + ly }); S.line('pipe', V.p('E'), S.open(540, ly, 'liquid outlet')); flowEnd(S, 540, ly);
+    taps = [[drum.p('LP'), 'N'], [drum.p('HP'), 'S']];
+  }
+  for (const [tap, port] of taps) S.line('conn', tap, T.p(port), tap.x === 200 ? {} : { steps: 'H200' });
+  S.put(`<g data-part="t"><circle cx="200" cy="${ty}" r="18" class="bub"/><text x="200" y="${ty - 2}" class="tagt" text-anchor="middle">${L.t[0]}</text><text x="200" y="${ty + 10}" class="tagn" text-anchor="middle">${L.t[1]}</text></g>`);
+  S.put('<g data-part="s1">'); S.line('elec', T.p('E'), C.p('W')); S.put('</g>');
+  S.put(`<g data-part="c"><rect x="302" y="${ty - 18}" width="36" height="36" class="bub"/><circle cx="320" cy="${ty}" r="18" class="bub"/><line x1="302" x2="338" y1="${ty}" y2="${ty}" class="bubl"/><text x="320" y="${ty - 4}" class="tagt" text-anchor="middle">${L.c[0]}</text><text x="320" y="${ty + 12}" class="tagn" text-anchor="middle">${L.c[1]}</text></g>`);
+  S.put('<g data-part="s2">'); S.line('elec', C.p('E'), V.p('A'), { steps: 'H420' }); S.put('</g>');
+  S.put(`<text x="490" y="${ly - 8}" class="lbl sm" text-anchor="middle">${esc(L.line)}</text>`);
+  return { svg: `<svg viewBox="0 0 560 180" class="mini loopsvg" role="img" aria-label="${esc(L.title)}">${S.svg()}</svg>`, net: S.net };
+}
+ui.loopDrawing = loopDrawing;
+const loopSVG = k => loopDrawing(k).svg;
+W.loops = () => `<div class="loops">${Object.entries(LOOPS).map(([k, L]) => `<div class="loopdemo" data-loop="${k}" data-s="0"><h3 class="h4">${esc(L.title)}</h3>${loopSVG(k)}<div class="lstep" aria-live="polite"></div><div class="btnrow"><button type="button" class="btn ghost" data-lprev="1">Back</button><button type="button" class="btn" data-lnext="1">Next</button></div></div>`).join('')}</div><p class="small">All values are simulated teaching numbers.</p>`;
 const showLoop = box => { const L = LOOPS[box.dataset.loop], s = +box.dataset.s, st = L.steps[s]; A.$$('[data-part]', box).forEach(g => g.classList.toggle('lit', g.dataset.part === st[0])); A.$('.lstep', box).innerHTML = `<small>Step ${s + 1} of ${L.steps.length}</small> ${esc(st[1])}`; A.$('[data-lprev]', box).disabled = !s; A.$('[data-lnext]', box).textContent = s === L.steps.length - 1 ? 'Start again' : 'Next'; };
 document.addEventListener('click', e => { const b = e.target.closest('[data-lnext],[data-lprev]'); if (!b) return; const box = b.closest('.loopdemo'), n = LOOPS[box.dataset.loop].steps.length; let s = +box.dataset.s; s = b.dataset.lnext ? (s + 1) % n : Math.max(0, s - 1); box.dataset.s = s; showLoop(box); });
 ui.initLoops = root => A.$$('.loopdemo', root).forEach(showLoop);
+/* the home page cascade, drawn as the lesson describes, without its click targets */
+W.loopdraw = () => `<figure class="loopdraw">${ui.inert(heroDrawing().svg)}<figcaption class="small">LT-101 and FT-101 meet the process through solid lines; their wired signals (dashed, with arrows) go to LIC-101 and FIC-101 in the control system; LIC-101 sets FIC-101's setpoint over a software link; FIC-101's signal goes to FV-101, whose tag balloon is tied to the valve.</figcaption></figure>`;
 W.simlink = () => `<a class="tool" href="#simulator"><b>Control loop simulator</b><span>Drive the V-101 level loop yourself: change feed and setpoint, switch to manual, see the high-high trip. Four guided scenarios.</span></a>`;
 W.drilllink = () => `<div class="tools2"><a class="tool" href="#findit"><b>Find-it practice</b><span>Fourteen questions in random order, answered by clicking the drawing. Scored by category.</span></a><a class="tool" href="#final"><b>Final assessment</b><span>Questions from all eight modules, drawing tasks and a written interpretation.</span></a></div>`;
 W.layers = () => { const L = [['Inherent design','Equipment and piping designed for the conditions: design pressure, materials.',''],['Basic process control (DCS)','Control loops keep the process in its normal window.','LIC-101, PIC-101, TIC-101'],['Alarms and operator response','H and L alarms ask the operator to act in time.','PAH-101, LAH-101, LAL-101, TAH-101'],['Safety instrumented system (trips)','HH and LL trips act automatically.','LSHH-102 → I-101 → ESDV-101'],['Relief devices','Self-acting relief to flare.','PSV-101'],['Containment and emergency response','Dikes, gas detection, fire protection, emergency plans: mostly outside the P&ID.','']];

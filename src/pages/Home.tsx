@@ -1,8 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { config } from '../config.ts';
 import { engine } from '../engine/index.ts';
-import { symAt } from '../engine/symbols/index.js';
+import { heroDrawing } from '../engine/hero.js';
 import { counts, n, pathOf, sections, site } from '../app/site.ts';
 import { useUi } from '../app/ui-state.tsx';
 import { GitHubIcon } from '../components/Marks.tsx';
@@ -12,40 +12,16 @@ const BASE = import.meta.env.BASE_URL;
 
 interface HeroTag { kind: string; name?: string; tag?: string; text: string; href?: string }
 const HERO_TAGS: Record<string, HeroTag> = {
-  'V-101': { kind: 'Equipment', name: 'Feed drum', text: 'A horizontal vessel that receives the feed and gives the pump a steady supply. The tag letter V is a common prefix for vessels; the project equipment list confirms it.', href: 'eqtype-core-hdrum' },
+  'V-101': { kind: 'Equipment', name: 'Feed drum', text: 'A horizontal vessel that receives the feed through its top nozzle and gives the pump a steady supply. The tag letter V is a common prefix for vessels; the project equipment list confirms it.', href: 'eqtype-core-hdrum' },
   'P-101': { kind: 'Equipment', name: 'Centrifugal pump', text: 'Draws liquid from the drum and pushes it on to the next unit. A real P&ID would also show the spare pump, suction strainer, discharge check valve and minimum-flow line.', href: 'equipment-centrifugal-pump' },
   'PSV-101': { kind: 'Safety device', name: 'Pressure safety valve', text: 'Opens on its own if the drum pressure reaches its set pressure. Its outlet goes to the flare header, not to an open end: where relief goes is part of the design.', href: 'vtype-psv' },
-  'LT-101': { kind: 'Instrument', tag: 'LT-101', text: 'Measures the liquid level in the drum and sends the signal to the controller. Its range must cover abnormal levels, not just normal operation.' },
-  'LIC-101': { kind: 'Instrument', tag: 'LIC-101', text: 'The level controller, shown as a circle in a square because it is a function in the control system. Here it sets the target for the flow controller: a cascade.' },
-  'FT-101': { kind: 'Instrument', tag: 'FT-101', text: 'Measures the flow leaving the pump, here with an orifice plate in the line.' },
-  'FIC-101': { kind: 'Instrument', tag: 'FIC-101', text: 'Compares the measured flow with the target from the level controller and moves the control valve.' },
-  'FV-101': { kind: 'Instrument', tag: 'FV-101', text: 'The control valve that the flow controller positions. The FC note means it fails closed if air or signal is lost.' },
+  'LT-101': { kind: 'Instrument', tag: 'LT-101', text: 'Measures the liquid level in the drum. It sits on a top nozzle, as a radar or guided-wave radar transmitter would, so one solid line, its process connection, joins it to the drum; a differential-pressure transmitter would need two, one above and one below the liquid. The dashed line with an arrow is its wired 4–20 mA signal to the controller. Its range must cover abnormal levels, not just normal operation.' },
+  'LIC-101': { kind: 'Instrument', tag: 'LIC-101', text: 'The level controller, a circle in a square because it is a function in the control system. Its output sets the flow controller\'s setpoint (SP): a cascade. Both controllers run in the same system, so a software link (the line with small circles) joins them, not a wire.' },
+  'FT-101': { kind: 'Instrument', tag: 'FT-101', text: 'Measures the flow leaving the pump from the pressure drop across the orifice plate (FE), to which it is joined by a solid process connection. Its signal to FIC-101 is wired: a dashed line with an arrow.' },
+  'FE-101': { kind: 'Instrument', tag: 'FE-101', text: 'The orifice plate, clamped between two flanges in the pump discharge. It is the primary element of the flow loop: the transmitter above it measures the pressure drop across the plate through its impulse lines, drawn here as one solid process connection.' },
+  'FIC-101': { kind: 'Instrument', tag: 'FIC-101', text: 'Compares the measured flow with the setpoint it receives from the level controller and sends its output down a wired signal to the control valve.' },
+  'FV-101': { kind: 'Instrument', tag: 'FV-101', text: 'The control valve the flow controller positions. Its tag balloon is tied to the valve with a solid line, and the signal from FIC-101 arrives as a dashed line with an arrow. The FC note means it fails closed if air or signal is lost.' },
 };
-
-/** The small interactive P&ID in the hero, drawn with the OpenPID symbol engine (SVG markup). */
-function heroSVG() {
-  const sa = (k: string, x: number, y: number, w: number, h: number, r = 0) => symAt(k, x, y, w, h, r);
-  const bub = (x: number, y: number, tag: string, dcs = false) => {
-    const [a, b] = tag.split('-');
-    return `<g class="hz" data-tag="${tag}" tabindex="0" role="button" aria-label="${a} ${b}, explain this tag">${dcs ? `<rect x="${x - 17}" y="${y - 17}" width="34" height="34" class="dcs"/>` : ''}<circle cx="${x}" cy="${y}" r="17"/>${dcs ? `<path d="M${x - 17} ${y}h34" class="mid"/>` : ''}<text x="${x}" y="${y - 4}">${a}</text> <text x="${x}" y="${y + 12}" class="n">${b}</text></g>`;
-  };
-  const tagt = (x: number, y: number, tag: string, anchor = 'start') => `<g class="hz eqt" data-tag="${tag}" tabindex="0" role="button" aria-label="Explain ${tag}"><rect x="${anchor === 'middle' ? x - 30 : x - 4}" y="${y - 13}" width="60" height="19" rx="2"/><text x="${anchor === 'middle' ? x : x + 26}" y="${y + 1}">${tag}</text></g>`;
-  return `<svg viewBox="0 10 600 300" class="herosvg" role="group" aria-label="A small P&amp;ID: feed drum, pump and flow control with a level cascade. Select a tag to read about it.">
-  <path d="M8 120 H93.2" class="ln"/><text x="10" y="110" class="lt">FEED</text><path d="M60 114 l10 6 l-10 6" class="ar"/>
-  ${sa('hdrum', 170, 130, 170, 77)}${tagt(124, 190, 'V-101', 'middle')}
-  <path d="M170 93.5 V63.5" class="ln"/>${sa('r_psv', 170, 50, 30, 30)}<g class="hz sym" data-tag="PSV-101" tabindex="0" role="button" aria-label="Explain PSV-101"><rect x="150" y="30" width="40" height="40" fill="transparent" stroke="none"/></g>
-  <path d="M180 54.4 H194 V47 H303.8" class="ln"/>${sa('l_offpage', 345, 47, 90, 30)}<text x="306" y="74" class="lt">TO FLARE</text>
-  <text x="92" y="54" class="tg">PSV-101</text>
-  <path d="M243.4 112 H263" class="sig"/>${bub(280, 112, 'LT-101')}
-  <path d="M280 129 V160" class="sig"/>${bub(280, 178, 'LIC-101', true)}
-  <path d="M297 178 H306 V160 H430 V179" class="sig"/>
-  <path d="M204 166.6 V210 H170 V246 H203.1" class="ln"/>${sa('eq_pump', 222, 250, 52, 52)}${tagt(222, 296, 'P-101', 'middle')}
-  <path d="M243.6 231 H258 V250 H580" class="ln"/><path d="M566 244 l10 6 l-10 6" class="ar"/><text x="520" y="240" class="lt">TO COLUMN</text>
-  ${sa('x_orifice', 330, 250, 26, 26)}<path d="M330 213 V244.6" class="sig"/>${bub(330, 196, 'FT-101')}
-  <path d="M347 196 H413" class="sig"/>${bub(430, 196, 'FIC-101', true)}
-  ${sa('v_globe_diaph_fFC', 470, 245.7, 36, 36)}<path d="M447 196 H503" class="sig"/>${bub(520, 196, 'FV-101')}<path d="M520 213 V220 H470 V233.3" class="sig"/>
-  </svg>`;
-}
 
 function HeroPanel({ tag }: { tag: string | null }) {
   const t = tag ? HERO_TAGS[tag] : null;
@@ -64,7 +40,7 @@ function HeroPanel({ tag }: { tag: string | null }) {
 }
 
 const TOOLSHOT: [string, string, string, string][] = [
-  ['studio', 'Drafting studio', 'Place equipment, valves and instruments that connect through real ports. Tag them, number the lines, and let the rule checks flag missing tags, open line ends and spec mismatches. Registers build themselves; export to SVG, PNG, PDF, DXF, JSON or CSV.', 'screens/studio.png'],
+  ['studio', 'Drafting studio', 'Place equipment, valves and instruments that connect through real ports. Tag them, number the lines, and let the rule checks flag missing tags, open line ends, wrong line types and spec mismatches. Registers build themselves; export to SVG, PNG, PDF, DXF, JSON or CSV.', 'screens/studio.png'],
   ['drawing', 'Drawing explorer', 'A complete sample P&ID you can take apart: select any pump, valve, line or instrument to see its connections and role, and switch process, valve, control and safety layers on and off.', 'screens/explorer.png'],
   ['field-guide', 'Field guide', 'What design reviews catch: ten incident investigations redrawn as before-and-after P&IDs, nineteen edge cases with their sources, and checklists for common equipment.', 'screens/fieldguide.png'],
 ];
@@ -73,6 +49,7 @@ export function Home() {
   const c = counts(), si = config.site, au = config.author;
   const ui = useUi();
   const [sel, setSel] = useState<string | null>(null);
+  const hero = useMemo(() => ({ __html: heroDrawing().svg }), []);
   const draw = useRef<HTMLDivElement>(null);
   useEffect(() => { draw.current?.querySelectorAll<SVGGElement>('.hz').forEach(g => g.classList.toggle('on', g.dataset.tag === sel)); }, [sel]);
   const pick = (target: EventTarget) => { const g = (target as Element).closest<SVGGElement>('.hz'); if (g?.dataset.tag) setSel(g.dataset.tag); };
@@ -102,7 +79,7 @@ export function Home() {
             </div>
           </div>
           <figure className="hero-fig">
-            <div className="hero-draw" ref={draw} dangerouslySetInnerHTML={{ __html: heroSVG() }}
+            <div className="hero-draw" ref={draw} dangerouslySetInnerHTML={hero}
               onClick={e => pick(e.target)} onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { if ((e.target as Element).closest('.hz')) { e.preventDefault(); pick(e.target); } } }} />
             <figcaption className="hero-panel" aria-live="polite"><HeroPanel tag={sel} /></figcaption>
           </figure>

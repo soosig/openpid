@@ -72,10 +72,10 @@ test('Line tool: starts attached to a port, orthogonal bends, line number genera
   expect(L.a?.id).toBe(g.id);
   const pts: number[][] = L.pts;
   expect(pts.slice(0, -1).every((p, i) => Math.abs(p[0] - pts[i + 1][0]) < 0.6 || Math.abs(p[1] - pts[i + 1][1]) < 0.6)).toBe(true);
-  expect(L.des.seq).toBe('C');
+  expect(L.des.seq).toBe('1003');
 });
-test('Line designation follows the reference format [Size]-[Fluid]-[Class]-[Ins]-[Seq]', async () => {
-  expect(await S(s => A.studio.lineNumber(s.doc, s.doc.lines.at(-1)))).toBe('2-CS-1501-C');
+test('Line designation follows the ISA-style course format [Size]-[Fluid]-[Seq]-[Class]-[Ins]', async () => {
+  expect(await S(s => A.studio.lineNumber(s.doc, s.doc.lines.at(-1)))).toBe('2"-CS-1003-1501');
 });
 test('Validation: signal with missing destination', async () => {
   await page.selectOption('#st-ltype', 'electric');
@@ -143,14 +143,16 @@ test('Tag schemes: sequential, area-based, line-based', async () => {
     d.config.tag.scheme = 'line'; d.config.tag.lineField = 'seq'; const ft = d.items.find(i => i.inst && i.inst.letters === 'FT'); o.line = A.studio.nextLoop(d, ft);
     d.config.tag.lineField = 'class'; o.lineClass = A.studio.nextLoop(d, ft); return o;
   });
-  expect(res).toEqual({ seq: '001', area: '201', line: 'B', lineClass: '1501' });
+  expect(res).toEqual({ seq: '001', area: '201', line: '1002', lineClass: '1501' });
 });
+/** Parse a line number with the reference document's designation format (the drawing itself uses the ISA-style preset). */
+const parseRef = (no: string) => page.evaluate(no => { const d = JSON.parse(JSON.stringify(A.studio.ui.state.doc)); d.config.lineFormat = JSON.parse(JSON.stringify(A.data.studioConventions.refdoc.lineFormat)); return A.studio.parseLineNumber(d, no); }, no);
 test('Parse reference example 4-CS-1501-I-A', async () => {
-  const pr = await S(s => A.studio.parseLineNumber(s.doc, '4-CS-1501-I-A'));
+  const pr = await parseRef('4-CS-1501-I-A');
   expect(pr.ok).toBeTruthy(); expect(pr.des).toEqual({ size: '4', fluid: 'CS', class: '1501', ins: 'I', seq: 'A' });
 });
 test('Parse without the optional insulation field', async () => {
-  const pr = await S(s => A.studio.parseLineNumber(s.doc, '4-CS-1501-A'));
+  const pr = await parseRef('4-CS-1501-A');
   expect(pr.ok).toBeTruthy(); expect(pr.des.seq).toBe('A'); expect(pr.des.class).toBe('1501');
 });
 
@@ -167,8 +169,8 @@ test('Editing a description in the index updates the drawing item', async () => 
 test('Line list: one row per line number, from drawing lines', async () => {
   await page.click('[data-reg="lines"]'); await page.waitForTimeout(150);
   const rows = await page.evaluate(() => [...document.querySelectorAll('.st-reg tbody tr td:first-child')].map(t => t.textContent!));
-  expect(rows.filter(t => t === '4-CS-1501-I-A')).toHaveLength(1);
-  expect(rows.some(t => t.startsWith('2-CS-1501'))).toBe(true);
+  expect(rows.filter(t => t === '4"-CS-1001-1501-I')).toHaveLength(1);
+  expect(rows.some(t => t.startsWith('2"-CS-1003-1501'))).toBe(true);
 });
 test('Legend register lists project symbols', async () => {
   await page.click('[data-reg="legend"]'); await page.waitForTimeout(150);
@@ -185,14 +187,18 @@ test('Adding a revision updates the title block revision', async () => {
 });
 
 /* ---------- conventions ---------- */
-test('ISA-style preset: pneumatic slashes, number format with inch mark', async () => {
+test('ISA-style preset (the default): pneumatic slashes, software links with circles, number format with inch mark', async () => {
   await page.click('[data-side="settings"]'); await page.selectOption('.st-sidebody select[data-k="convention"]', 'isa');
   await page.click('[data-set="apply"]'); await page.click('[data-ok]'); await page.waitForTimeout(250);
   const cfg = await S(s => s.doc.config);
-  expect(cfg.lines.pneumatic.marks).toBe('slash'); expect(cfg.lineFormat.inchMark).toBeTruthy(); expect(cfg.lineFormat.fields[2]).toBe('seq');
+  expect(cfg.lines.pneumatic.marks).toBe('slash'); expect(cfg.lines.data.marks).toBe('o'); expect(cfg.lineFormat.inchMark).toBeTruthy(); expect(cfg.lineFormat.fields[2]).toBe('seq');
+  expect(await S(s => A.studio.lineNumber(s.doc, s.doc.lines[0]))).toBe('4"-CS-1001-1501-I');
 });
-test('Line numbers re-render in the new format', async () => {
-  expect(await S(s => A.studio.lineNumber(s.doc, s.doc.lines[0]))).toBe('4"-CS-A-1501-I');
+test('Line numbers re-render in the format of another preset', async () => {
+  await page.selectOption('.st-sidebody select[data-k="convention"]', 'refdoc');
+  await page.click('[data-set="apply"]'); await page.click('[data-ok]'); await page.waitForTimeout(250);
+  expect(await S(s => A.studio.lineNumber(s.doc, s.doc.lines[0]))).toBe('4-CS-1501-I-1001');
+  expect(await S(s => s.doc.config.lines.pneumatic.dash)).toBe('8 4');
 });
 test('PLC symbol variant configurable', async () => {
   await page.selectOption('.st-sidebody select[data-k="plc"]', 'triangle'); await page.waitForTimeout(100);
@@ -221,7 +227,7 @@ test('DXF export', () => { expect(sizes.dxf).toBeGreaterThan(20000); });
 test('JSON export', () => { expect(sizes.json).toBeGreaterThan(3000); });
 test('SVG contains tags, line numbers, title block and legend', () => {
   const svg = readFileSync(files.svg, 'utf8');
-  expect(svg).toContain('FIC'); expect(svg.includes('4&quot;-CS-A-1501-I') || svg.includes('4"-CS-A-1501-I')).toBe(true); expect(svg).toContain('LEGEND');
+  expect(svg).toContain('FIC'); expect(svg).toContain('4-CS-1501-I-1001'); expect(svg).toContain('LEGEND');   // exported after switching to the reference preset
 });
 test('PDF is well-formed', () => {
   const pdf = readFileSync(files.pdf);

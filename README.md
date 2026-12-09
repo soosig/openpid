@@ -35,10 +35,11 @@ Free drafting tools that understand P&ID conventions are rare. OpenPID brings th
 - **Drafting studio**:
   - Symbols connect through real ports. Lines drawn from port to port route themselves at right angles, leave and enter each connection in line, keep clear of the symbols they join, and re-route when equipment moves, turns or is mirrored.
   - Drop a valve or fitting on a pipe to put it in the line; delete it and the pipe joins up again. Control valves take a controller's signal on top of the actuator.
+  - The line type follows what a line joins: a thin solid process connection from the process to an instrument, a dashed wired signal between a field device and the control system, a software link between two functions inside it. Signal lines carry direction arrows.
   - Tags and line numbers place themselves clear of lines and symbols.
   - Tags and line numbers are validated.
   - Equipment, line, instrument and valve registers build themselves.
-  - Rule checks flag untagged items, open line ends and spec mismatches.
+  - Rule checks flag untagged items, open line ends, spec mismatches, wrong line types and signal lines without arrows.
   - Undo and redo, copy and paste, and keyboard shortcuts.
   - Export to **SVG, PNG, PDF, DXF R12, JSON and CSV**.
 - **Drawing explorer**: a complete sample P&ID. Select any pump, valve, line, instrument or alarm for an explanation built from the drawing's data, and switch process, valve, control and safety layers on and off.
@@ -72,6 +73,19 @@ Free drafting tools that understand P&ID conventions are rare. OpenPID brings th
 ### Learn
 A structured learning path for engineers new to P&IDs: eight modules, a guided walkthrough, drills and self-checks. Progress is saved in your browser only.
 
+### Drawing conventions
+Every drawing on the site, and every new studio drawing, follows ISA-5.1-style line practice:
+
+| Line | Meaning |
+|---|---|
+| Thick solid | Process piping, entering and leaving equipment at its nozzles |
+| Thin solid | Instrument process connection (a transmitter to the vessel or orifice plate it measures), or a control valve's tag balloon tied to its valve |
+| Dashed, with an arrow | Wired electric signal between a field device and the control system |
+| Small circles, with an arrow | Software link between two functions inside the control system, such as a level controller setting a flow controller's setpoint |
+| Double slashes, with an arrow | Pneumatic signal |
+
+Instruments connect where they really would: a differential-pressure level transmitter has a tap above and a tap below the liquid, a top-mounted radar has one, and a high-high level switch sits at the high-high level.
+
 | Drawing explorer | Field guide |
 |---|---|
 | ![Drawing explorer with a level transmitter selected](public/screens/explorer.png) | ![Field guide incident drawing, corrected state](public/screens/fieldguide.png) |
@@ -89,6 +103,7 @@ A structured learning path for engineers new to P&IDs: eight modules, a guided w
 - **Symbol pipeline.**
   - `tools/drawio_to_svg.py` converts the 24 mxGraph stencil files of the draw.io P&ID set into 452 SVG symbols, keeping each stencil's connection points as ports.
   - Valve symbols are generated from body × actuator × fail position × annotation.
+- **Teaching drawings built from connection points.** The home-page loop, the practice drawing, the loop sketches, the simulator, the configuration sketches and the field-guide case drawings are drawn with one small kit (`src/engine/drawkit.js`). Each symbol is placed by its own connection points, each line starts and ends on a named point or on another line, and the kit keeps a connection list that the unit tests audit: no loose ends, signals end on instruments, actuators or other signal lines and carry arrows, and process connections join an instrument to the process.
 - **Drafting studio.**
   - A document model of symbols, ports and attached line ends, with undo history, rule checks and registers.
   - Every connection has an outward direction. An orthogonal router scores L, Z and U-shaped candidates by length, bends and the symbols they would cross, and keeps branch connections (tees) where they are when a line re-routes.
@@ -109,7 +124,7 @@ src/
   components/          header and menus, mobile menu, breadcrumbs, search, assistant drawer, rail, footer
   pages/               Home, Project, Identify, NotFound, and EnginePage for engine-rendered pages
   identify/            symbol identifier: picture loading, image clean-up, shape matching, tag reading
-  engine/              studio, drawing explorer, simulator, decoders, assistant, libraries, field guide, symbols
+  engine/              studio, drawing explorer, simulator, decoders, assistant, libraries, field guide, symbols, drawing kit
   data/                equipment, valves, piping reference, abbreviations, field guide, sample drawing, types
   styles/app.css       all styles
 scripts/prerender.ts   per-page HTML, 404 page and sitemap, run by the build
@@ -133,19 +148,19 @@ npm run identify:shapes   # after adding or changing symbols: rebuild the identi
 
 ## Tests
 
-**393 automated checks** run on every push:
+**416 automated checks** run on every push:
 
-- **327 Playwright tests** drive Chromium through the built site:
+- **331 Playwright tests** drive Chromium through the built site:
   - the drawing explorer, walkthrough, drills, simulator and the full learning path
   - the drafting studio and every export format
-  - pipe and signal connections on the home, practice and studio sample drawings (no line stops short of its equipment)
+  - connections on every drawing: on the home drawing, the practice drawing, the studio sample, the loop sketches, the simulator, the configuration sketches and both states of every field-guide case, each line end must land on drawn ink (not on a white fill or an arrowhead), and every signal line carries an arrow
   - drafting like a user: routing in and out of connections, snapping, moving, turning and mirroring, valves dropped into pipes and deleted again, tees through re-routes, signals to actuators, label placement, and the connection points of every palette symbol in every orientation
   - the symbol identifier: examples, uploads, PDF pages, box selection, tag reading, up-to-date reference shapes, and accuracy guards on distorted renders and crops of the sample drawing
   - the libraries, piping reference, legend and field guide
   - navigation, menus, search and its hand-offs to the decoders
   - real page addresses, old addresses, shared decoder links, 404 handling, no third-party requests and on-demand PDF.js
   - regression checks for fixed accuracy and accessibility issues (ISA-5.1 readings, incident facts, PDF page sizes, keyboard access, labels)
-- **66 Vitest unit tests** cover the tag and line number decoders, the route catalogue, the integrity of the reference data, and the identifier's image processing and tag parsing.
+- **85 Vitest unit tests** cover the tag and line number decoders, the route catalogue, the integrity of the reference data, the identifier's image processing and tag parsing, the studio's line-type rules, and the connection audit of every teaching drawing.
 
 ```bash
 npm run lint       # Oxlint

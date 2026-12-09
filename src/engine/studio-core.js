@@ -18,12 +18,12 @@ const today = () => new Date().toISOString().slice(0, 10);
 S.CAT = CAT; S.LT = LT; S.SHEET = SHEET; S.sizeOf = sizeOf; S.AREA = AREA; S.uid = uid; S.clone = clone;
 
 /* ---------------- project model ---------------- */
-S.newProject = (title = 'NEW P&ID', conv = 'refdoc') => {
+S.newProject = (title = 'NEW P&ID', conv = 'isa') => {
   const cv = D.studioConventions[conv];
   return {schema:SCHEMA, id:uid('prj_'), created:Date.now(), modified:Date.now(),
     meta:{title:title.toUpperCase(), number:'PID-STUDIO-001', rev:'A', date:today(), project:'', client:'', unit:'', sheet:'1 OF 1', scale:'NTS', size:'A1', status:'DRAFT — FOR TRAINING, NOT FOR CONSTRUCTION', drawnBy:'', checkedBy:'', approvedBy:''},
     config:{convention:conv, governing:cv.governing, lines:clone(cv.lines), lineFormat:clone(cv.lineFormat), tag:Object.assign({area:'1', start:1, lineField:'seq'}, clone(cv.tag)), plc:cv.plc,
-      grid:10, snap:true, ortho:true, minSpacingMm:10, autoLegend:true, signalArrows:true, codes:clone(D.studioCodes)},
+      grid:10, snap:true, ortho:true, minSpacingMm:10, autoLegend:true, signalArrows:true, smartLines:true, codes:clone(D.studioCodes)},
     items:[], lines:[], legend:[],
     notes:['DRAFTING CONVENTION: SEE SETTINGS. CONVENTIONS ARE IMPLEMENTED FOR TRAINING AND ARE NOT A VERIFIED COMPLIANCE STATEMENT.', 'INSTRUMENT IDENTIFICATION USES ISA-5.1-STYLE LETTERS. USER\'S-CHOICE LETTERS ARE DEFINED ON THE LEGEND.', 'LINE NUMBERS FOLLOW THE PROJECT LINE DESIGNATION FORMAT. THE LINE LIST IS THE CONTROLLING RECORD.', 'ALL VALVES ARE TAGGED OR MARKED UNTAGGED.', 'EDUCATIONAL DRAWING. NOT FOR CONSTRUCTION.'],
     revisions:[['A', today(), 'ISSUED FOR REVIEW', '', '', '']]};
@@ -113,6 +113,35 @@ S.endPoint = (doc, end) => {
   if (!end) return null;
   if (end.id) { const it = doc.items.find(i => i.id === end.id); return it ? S.toWorld(it, end.px, end.py) : null; }
   if (end.line) { const l = doc.lines.find(x => x.id === end.line); if (!l) return null; const s = segs(l.pts)[Math.min(end.seg, l.pts.length - 2)]; if (!s) return null; return [s[0][0] + (s[1][0] - s[0][0]) * end.t, s[0][1] + (s[1][1] - s[0][1]) * end.t]; }
+  return null;
+};
+/* ---------------- what a line joins, and the line type that follows from it ----------------
+   An instrument meets the process through an instrument process connection (thin solid line); signals run between
+   instruments, controllers, logic and actuators, with an arrow; two functions inside the control system are joined by a
+   software or data link, because no wire runs between them. */
+S.endKind = (doc, e) => {
+  if (!e) return 'free';
+  if (e.line) { const l = doc.lines.find(x => x.id === e.line); return !l ? 'free' : LT[l.type]?.cat === 'signal' ? 'signal' : l.type === 'procconn' ? 'conn' : 'process'; }
+  const it = doc.items.find(i => i.id === e.id); if (!it || it.key === 'a_text' || it.key === 'a_cloud') return 'free';
+  if (isInst(it)) {
+    const i = it.inst || {}, L = i.letters || '';
+    if (i.shape === 'interlock') return 'logic';
+    if (['shared', 'computer', 'plc'].includes(i.shape) && i.loc !== 'field') return 'function';
+    if (/(E|W)$/.test(L)) return 'element';
+    /* a field instrument that reads a process variable (transmitter, gauge, switch, local indicator or controller) */
+    return i.loc === 'field' && /^[A-GIJL-TVW]/.test(L) && /[TGISRC]/.test(L.slice(1)) ? 'sensor' : 'device';
+  }
+  if (portNameAt(it, e.px, e.py) === 'A') return 'actuator';
+  const r = roleOf(it);
+  return r === 'primary' ? 'element' : r === 'equipment' ? 'equipment' : 'process';
+};
+/** The line type a connection from a to b should be drawn with, when the type given cannot be right: {type, why}. */
+S.lineTypeFor = (doc, type, a, b) => {
+  const cat = LT[type]?.cat, k = [S.endKind(doc, a), S.endKind(doc, b)], has = (...x) => k.some(v => x.includes(v));
+  if (cat === 'signal' && has('sensor') && has('equipment', 'process', 'element', 'conn')) return {type:'procconn', why:'a measuring instrument meets the process through an instrument process connection (thin solid line), not a signal'};
+  if (cat === 'pipe' && type !== 'procconn' && has('sensor', 'device', 'function', 'logic')) return {type:'procconn', why:'a pipe does not run into an instrument: it meets the process through an instrument process connection'};
+  if (type === 'procconn' && k.every(v => ['sensor', 'device', 'function', 'logic', 'actuator', 'signal'].includes(v))) return {type:'electric', why:'instruments exchange a signal, not process fluid'};
+  if (type === 'electric' && k[0] === 'function' && k[1] === 'function') return {type:'data', why:'two functions inside the control system are joined by a software link (line with small circles), not a wire'};
   return null;
 };
 /* ---------------- connection directions and orthogonal routing ---------------- */
@@ -420,19 +449,22 @@ S.labelPlan = doc => {
   });
   doc.lines.forEach(l => {
     const cat = LT[l.type]?.cat, txt = cat === 'pipe' && l.type !== 'procconn' ? S.lineNumber(doc, l) : l.cable || ''; if (!txt || l.showLabel === false) return;
-    const fs = cat === 'pipe' ? 8.6 : 7.6, w = textW(txt, fs);
+    const fs0 = cat === 'pipe' ? 8.6 : 7.6;
     const ss = segs(l.pts).map((s, i) => ({s, i, L:Math.hypot(s[1][0] - s[0][0], s[1][1] - s[0][1])})).filter(x => x.L >= 20).sort((x, y) => y.L - x.L);
     if (!ss.length || ss[0].L < 50) return;                                       // too short to carry a number (as before)
-    const mk = (x, t, side) => {
-      const [a, b] = x.s, hz = Math.abs(a[1] - b[1]) < Math.abs(a[0] - b[0]), mx = a[0] + (b[0] - a[0]) * t + (l.labelDx || 0), my = a[1] + (b[1] - a[1]) * t + (l.labelDy || 0);
-      if (hz) { const y = side < 0 ? my - 5 : my + 5 + fs * .8; return {hz, x:mx, y, txt, fs, seg:x.i, box:{x:mx - w / 2, y:y - fs * .8, w, h:fs}, fits:x.L - w > 8}; }
-      const xx = side < 0 ? mx - 5 : mx + 5 + fs * .8; return {hz, x:xx, y:my, txt, fs, seg:x.i, box:{x:xx - fs * .8, y:my - w / 2, w:fs, h:w}, fits:x.L - w > 8};
+    /* a label beside segment x at fraction t, on one side (-1 above or left, 1 below or right), gap d from the line */
+    const mk = (x, t, side, fs = fs0, d = 5) => {
+      const w = textW(txt, fs), [a, b] = x.s, hz = Math.abs(a[1] - b[1]) < Math.abs(a[0] - b[0]), mx = a[0] + (b[0] - a[0]) * t + (l.labelDx || 0), my = a[1] + (b[1] - a[1]) * t + (l.labelDy || 0);
+      if (hz) { const y = side < 0 ? my - d : my + d + fs * .8; return {hz, x:mx, y, txt, fs, seg:x.i, box:{x:mx - w / 2, y:y - fs * .8, w, h:fs}, fits:x.L - w > 8}; }
+      const xx = side < 0 ? mx - d : mx + d + fs * .8; return {hz, x:xx, y:my, txt, fs, seg:x.i, box:{x:xx - fs * .8, y:my - w / 2, w:fs, h:w}, fits:x.L - w > 8};
     };
     let pick;
     if (l.labelDx || l.labelDy) pick = mk(ss[0], .5, -1);
     else {
-      const cands = []; ss.slice(0, 4).forEach(x => [.5, .35, .65, .25, .75].forEach(t => [-1, 1].forEach(side => { const c = mk(x, t, side); c.cost = cost(c.box, null, l.id, x.i) + (c.fits ? 0 : 30); cands.push(c); })));
-      pick = cands.find(c => c.cost === 0) || best(cands);
+      /* nearest the line at full size first; then a row further out; then a slightly smaller size for long numbers on short runs */
+      const cands = [], tries = [[fs0, 5, 0], [fs0, 5 + fs0 + 3, 4], [fs0 * .85, 5, 8]];
+      for (const [fs, d, extra] of tries) ss.slice(0, 4).forEach(x => [.5, .35, .65, .25, .75, .15, .85].forEach(t => [-1, 1].forEach(side => { const c = mk(x, t, side, fs, d); c.raw = cost(c.box, null, l.id, x.i) + (c.fits ? 0 : 30); c.cost = c.raw + extra; cands.push(c); })));
+      pick = cands.find(c => c.raw === 0) || best(cands);            // the first clear spot in order of preference, else the least bad
     }
     plan.lines[l.id] = pick; taken.push(pick.box);
   });
@@ -445,17 +477,19 @@ function itemLabel(it, doc, plan) {
   const L = plan?.items?.[it.id] || labelAt(it, it.tagPos || (r === 'equipment' ? 'below' : 'above'), rows), lh = 12;
   return `<g class="st-lbl">${L.rows.map((q, i) => TX(L.x, L.y + i * lh, q[0], q[1], L.a, q[2])).join('')}</g>`;
 }
-function decorate(pts, st) {
-  if (!st.marks) return ''; let s = '', acc = 14;
+function decorate(pts, st, arrow = 'none') {
+  if (!st.marks) return ''; let s = '', acc = 14, run = 0;
+  const total = segs(pts).reduce((n, [a, b]) => n + Math.hypot(b[0] - a[0], b[1] - a[1]), 0);
+  const lo = ['start', 'both'].includes(arrow) ? 16 : 0, hi = total - (['end', 'both'].includes(arrow) ? 16 : 0);   // keep marks off the arrowheads
   segs(pts).forEach(([a, b]) => {
     const L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < 1) return; const ux = (b[0] - a[0]) / L, uy = (b[1] - a[1]) / L, nx = -uy, ny = ux;
-    for (let d = acc; d < L - 6; d += 30) { const x = a[0] + ux * d, y = a[1] + uy * d;
+    for (let d = acc; d < L - 6; d += 30) { if (run + d < lo || run + d > hi) continue; const x = a[0] + ux * d, y = a[1] + uy * d;
       if (st.marks === 'slash') [-2.5, 2.5].forEach(o => { const bx = x + ux * o, by = y + uy * o; s += `<path d="M${bx - nx * 5 - ux * 2} ${by - ny * 5 - uy * 2} L${bx + nx * 5 + ux * 2} ${by + ny * 5 + uy * 2}"/>`; });
       if (st.marks === 'x') s += `<path d="M${x - 4 * ux - 4 * nx} ${y - 4 * uy - 4 * ny} l${8 * ux + 8 * nx} ${8 * uy + 8 * ny} M${x - 4 * ux + 4 * nx} ${y - 4 * uy + 4 * ny} l${8 * ux - 8 * nx} ${8 * uy - 8 * ny}"/>`;
       if (st.marks === 'L') s += `<path d="M${x - 7 * nx} ${y - 7 * ny} L${x} ${y} L${x + 6 * ux} ${y + 6 * uy}" />`;
       if (st.marks === 'o') s += `<circle cx="${x}" cy="${y}" r="3" ${PAPER}/>`;
     }
-    acc = 14;
+    run += L; acc = 14;
   });
   return `<g class="st-marks">${s}</g>`;
 }
@@ -498,7 +532,7 @@ S.renderLine = (doc, l, li, plan) => {
   const dash = st.dash ? ` stroke-dasharray="${st.dash}"` : '';
   if (st.double) { const o1 = offsetPoly(l.pts, 2.6), o2 = offsetPoly(l.pts, -2.6); s += `<polyline points="${o1.map(p => p.join(',')).join(' ')}" class="st-pipe" stroke-width="${st.w}"${dash}/><polyline points="${o2.map(p => p.join(',')).join(' ')}" class="st-pipe" stroke-width="${st.w}"${dash}/>`; }
   else s += `<path d="${linePath(l.pts, hops)}" class="${cat === 'pipe' ? 'st-pipe' : 'st-sig'}" stroke-width="${st.w}"${dash}/>`;
-  s += decorate(l.pts, st);
+  s += decorate(l.pts, st, l.arrow);
   const n = l.pts.length; if (l.arrow === 'end' || l.arrow === 'both') s += arrowHead(l.pts[n - 2], l.pts[n - 1]); if (l.arrow === 'start' || l.arrow === 'both') s += arrowHead(l.pts[1], l.pts[0]);
   if (l.flowArrow) { let best = null; segs(l.pts).forEach(([a, b]) => { const L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (!best || L > best.L) best = {a, b, L}; }); if (best && best.L > 40) { const t = .3, m = [best.a[0] + (best.b[0] - best.a[0]) * t, best.a[1] + (best.b[1] - best.a[1]) * t]; s += arrowHead(best.a, m); } }
   ['a', 'b'].forEach(w => { if (l[w]?.line) { const p = l.pts[w === 'a' ? 0 : n - 1]; s += `<circle cx="${p[0]}" cy="${p[1]}" r="3" fill="currentColor" stroke="none"/>`; } });
@@ -664,11 +698,20 @@ S.check = doc => {
       ['a', 'b'].forEach(w => { if (!l[w]) add('warning', `Line ${no || '(unnumbered)'}: ${w === 'a' ? 'start' : 'end'} is not connected. Terminate it at equipment, a connector, cap or off-page connector.`, ref, 'open-end'); });
       ['a', 'b'].forEach(w => { const e = l[w]; if (e?.id) { const it = doc.items.find(i => i.id === e.id); if (it && isInst(it)) add('warning', `Line ${no || ''}: process line connected straight to instrument ${tagFull(doc, it)}. Use an instrument process connection line.`, ref, 'pipe-to-inst'); } });
     }
+    if (l.type === 'procconn') {
+      const k = [S.endKind(doc, l.a), S.endKind(doc, l.b)], fix = S.lineTypeFor(doc, l.type, l.a, l.b);
+      if (fix) add('warning', `Instrument process connection between ${k.join(' and ')}: ${fix.why}. Use ${LT[fix.type].name.toLowerCase()}.`, ref, 'line-type');
+      else if (l.a && l.b && !k.some(v => ['sensor', 'device', 'element', 'conn'].includes(v))) add('warning', 'Instrument process connection that joins no instrument. Use a pipe line, or connect it to the instrument it serves.', ref, 'conn-no-inst');
+    }
     if (cat === 'signal') {
       if (!l.a && !l.b) add('error', `${LT[l.type].name}${l.cable ? ' ' + l.cable : ''}: no source and no destination.`, ref, 'sig-unconnected');
       else if (!l.a || !l.b) add('warning', `${LT[l.type].name}${l.cable ? ' ' + l.cable : ''}: missing ${!l.a ? 'source' : 'destination'}.`, ref, 'sig-open');
-      ['a', 'b'].forEach(w => { if (l[w]?.line) { const p = doc.lines.find(x => x.id === l[w].line); if (p && LT[p.type]?.cat === 'pipe') add('warning', `${LT[l.type].name} is connected to process piping. Signals connect to instruments, actuators or logic.`, ref, 'sig-to-pipe'); } });
-      if (cfg.signalArrows && (!l.arrow || l.arrow === 'none')) add('info', `${LT[l.type].name}${l.cable ? ' ' + l.cable : ''}: no direction arrow (reference best practice: show signal direction).`, ref, 'sig-arrow');
+      const fix = S.lineTypeFor(doc, l.type, l.a, l.b), nm = `${LT[l.type].name}${l.cable ? ' ' + l.cable : ''}`;
+      if (fix) add(fix.type === 'data' ? 'info' : 'warning', `${nm}: ${fix.why}. Use ${LT[fix.type].name.toLowerCase()}.`, ref, 'line-type');
+      else ['a', 'b'].forEach(w => { const e = l[w], k = S.endKind(doc, e);
+        if (e?.line && k === 'process') add('warning', `${nm} is connected to process piping. Signals connect to instruments, actuators or logic.`, ref, 'sig-to-pipe');
+        else if (e?.id && ['process', 'element'].includes(k)) { const it = doc.items.find(i => i.id === e.id); add('warning', `${nm} ends on ${tagFull(doc, it) || S.catOf(it).name} away from an actuator. Signals connect to instruments, controllers, logic, actuators and drivers.`, ref, 'sig-to-process'); } });
+      if (cfg.signalArrows && (!l.arrow || l.arrow === 'none')) add('info', `${nm}: no direction arrow. Show the direction on every signal line, from source to destination.`, ref, 'sig-arrow');
     }
   });
   /* same line number on separate, unconnected line objects */

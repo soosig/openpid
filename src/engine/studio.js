@@ -80,7 +80,7 @@ V.studioInit = root => {
 
 /* ---------------- sample project (shows every register and check working) ---------------- */
 function sample() {
-  const d = S.newProject('SAMPLE FEED TANK AND TRANSFER PUMP', 'refdoc'); d.meta.number = 'PID-STUDIO-SAMPLE'; d.meta.project = 'OpenPID'; d.meta.unit = 'Area 1';
+  const d = S.newProject('SAMPLE FEED TANK AND TRANSFER PUMP', 'isa'); d.meta.number = 'PID-STUDIO-SAMPLE'; d.meta.project = 'OpenPID'; d.meta.unit = 'Area 1';
   const it = (key, x, y, extra = {}) => { const o = Object.assign({id:S.uid('i_'), key, x, y, rot:0, s:1, flip:false, tag:'', desc:''}, extra); d.items.push(o); return o; };
   const inst = (x, y, letters, loop, shape = 'discrete', loc = 'field', desc = '') => it('inst', x, y, {inst:{letters, loop, suffix:'', shape, loc}, desc});
   const port = (o, n) => { const p = S.ports(o).find(q => q.n === n) || S.ports(o)[0]; return {id:o.id, px:p.px, py:p.py}; };
@@ -93,17 +93,22 @@ function sample() {
   const ck = it('v_check_none', 600, 400 - 12 * k, {untagged:true}), dv = it('v_gate_hw', 680, 400 - 12 * k, {untagged:true}), fe = it('x_orifice', 780, 400, {letters:'FE', loop:'101', desc:'Orifice plate'});
   const fv = it('v_globe_diaph_fFC', 920, 400 - 7 * k, {letters:'FV', loop:'101', desc:'Transfer flow control valve'}), op = it('l_offpage', 1130, 400, {tag:'TO PID-STUDIO-002', desc:'Continuation', tagPos:'above'});
   const ft = inst(780, 320, 'FT', '101', 'discrete', 'field', 'Transfer flow transmitter'), fic = inst(920, 250, 'FIC', '101', 'shared', 'primary', 'Transfer flow controller');
-  const lt = inst(310, 334, 'LT', '102', 'discrete', 'field', 'Feed tank level transmitter'), li = inst(310, 250, 'LI', '102', 'shared', 'primary', 'Feed tank level indication'), lsh = inst(100, 311, 'LSH', '103', 'discrete', 'field', 'Feed tank high level switch');
+  /* the level transmitter is tapped near the bottom (hydrostatic: it reads the liquid above its tap); the high level switch
+     sits high on the wall and is wired to its alarm in the control system */
+  const lt = inst(310, 366, 'LT', '102', 'discrete', 'field', 'Feed tank level transmitter (hydrostatic, tapped near the bottom)'), li = inst(310, 250, 'LIC', '102', 'shared', 'primary', 'Feed tank level controller: sets the transfer flow (cascade)'), lsh = inst(100, 311, 'LSH', '103', 'discrete', 'field', 'Feed tank high level switch');
+  const lah = inst(100, 250, 'LAH', '103', 'shared', 'primary', 'Feed tank high level alarm in the control system');;
   const pi = inst(600, 450, 'PI', '104', 'discrete', 'field', 'Pump discharge pressure gauge');
-  const sd = {size:'4', fluid:'CS', class:'1501', ins:'I', seq:'A'}, dd = {size:'3', fluid:'CS', class:'1501', ins:'I', seq:'B'};
+  const sd = {size:'4', fluid:'CS', class:'1501', ins:'I', seq:'1001'}, dd = {size:'3', fluid:'CS', class:'1501', ins:'I', seq:'1002'};
   ln('process', port(tk, 'S'), port(sv, 'W'), sd); ln('process', port(sv, 'E'), port(ys, 'W'), sd, {showLabel:false}); ln('process', port(ys, 'E'), port(p, 'W'), sd, {showLabel:false});
   const dl = ln('process', port(p, 'E'), port(ck, 'W'), dd);
   ln('process', port(ck, 'E'), port(dv, 'W'), dd, {showLabel:false}); ln('process', port(dv, 'E'), port(fe, 'W'), dd, {showLabel:false});
   ln('process', port(fe, 'E'), port(fv, 'W'), dd, {showLabel:false}); ln('process', port(fv, 'E'), port(op, 'W'), dd, {flowArrow:true});
   ln('procconn', {id:fe.id, px:24, py:2}, port(ft, 'S'));
   ln('electric', port(ft, 'N'), port(fic, 'W'), {}, {cable:'C-101A'}); ln('electric', port(fic, 'S'), port(fv, 'A'), {}, {cable:'C-101B'});
-  ln('procconn', {id:tk.id, px:110, py:55 + (334 - 330) * 120 / 110}, port(lt, 'W')); ln('electric', port(lt, 'N'), port(li, 'S'), {}, {cable:'C-102'});
-  ln('procconn', {id:tk.id, px:10, py:55 + (311 - 330) * 120 / 110}, port(lsh, 'E'));
+  ln('procconn', {id:tk.id, px:110, py:55 + (366 - 330) * 120 / 110}, port(lt, 'W')); ln('electric', port(lt, 'N'), port(li, 'S'), {}, {cable:'C-102'});
+  /* the level controller sets the flow controller's setpoint: both are functions in the control system, so a software link joins them */
+  ln('data', port(li, 'E'), port(fic, 'N'));
+  ln('procconn', {id:tk.id, px:10, py:55 + (311 - 330) * 120 / 110}, port(lsh, 'E')); ln('electric', port(lsh, 'N'), port(lah, 'S'), {}, {cable:'C-103'});
   /* the pressure gauge taps the pump discharge riser */
   const seg = S.segs(dl.pts).findIndex(([a, b]) => Math.abs(a[0] - b[0]) < .5), A0 = dl.pts[seg], B0 = dl.pts[seg + 1], t = (450 - A0[1]) / (B0[1] - A0[1]);
   ln('procconn', {line:dl.id, seg, t}, port(pi, 'W'));
@@ -299,12 +304,16 @@ function finishLine(bEnd) {
   const dr = st.draft; st.draft = null; overlay(); if (!dr || dr.pts.length < 2) return;
   const pts = S.cleanPts(dr.pts.filter((p, i) => !i || Math.hypot(p[0] - dr.pts[i - 1][0], p[1] - dr.pts[i - 1][1]) > .5));
   if (pts.length < 2) return;
-  const type = st.lineType, cat = LT[type].cat, d = st.doc;
+  let type = st.lineType, cat = LT[type].cat; const d = st.doc;
   /* drawn straight from one connection to another (no bends clicked on the way): routed automatically from now on */
   const auto = !!d.config.ortho && dr.bends <= (bEnd ? 0 : 1);
+  /* the line type follows from what the line joins: an instrument meets the process through a process connection,
+     two functions in the control system through a software link (Settings: pick the line type from what it joins) */
+  const fix = d.config.smartLines !== false ? S.lineTypeFor(d, type, dr.a, bEnd) : null;
+  if (fix) { type = fix.type; cat = LT[type].cat; }
   const l = {id:S.uid('l_'), type, pts, a:dr.a, b:bEnd, arrow:cat === 'signal' ? 'end' : 'none', des:{}, showLabel:cat === 'pipe' && type !== 'procconn', cable:'', props:{}, auto};
   if (cat === 'pipe' && type !== 'procconn') { const ld = st.lastDes[type] || {}; l.des = {size:ld.size || '2', fluid:ld.fluid || (type === 'utility' ? 'IA' : d.config.codes.fluid[0]?.[0] || 'P'), class:ld.class || d.config.codes.cls[0]?.[0] || '', ins:ld.ins || '', seq:S.nextSeq(d, type)}; }
-  mut(() => d.lines.push(l)); st.sel = new Set([l.id]); redraw(); side(); msg(`${LT[type].name} drawn${cat === 'pipe' && type !== 'procconn' ? ': ' + S.lineNumber(d, l) : ''}. Edit it in Properties.`);
+  mut(() => d.lines.push(l)); st.sel = new Set([l.id]); redraw(); side(); msg(fix ? `Drawn as ${LT[type].name.toLowerCase()}: ${fix.why}.` : `${LT[type].name} drawn${cat === 'pipe' && type !== 'procconn' ? ': ' + S.lineNumber(d, l) : ''}. Edit it in Properties.`);
 }
 
 /** re-route the end leg of a hand-shaped line after its end moved: from the end, straight out of its connection, to the next bend */
@@ -568,6 +577,7 @@ function settingsHTML() {
   <div class="st-row">${fld('Grid (units)', inp('grid', c.grid, 'type="number" min="5" max="50" step="5" style="width:4.5em"'))}${fld('Minimum spacing (mm)', inp('minSpacingMm', c.minSpacingMm, 'type="number" min="0" max="50" style="width:4.5em"'), 'Reference document: 10 mm between symbols.')}${fld('Sheet size', sel('meta.size', d.meta.size, [['A1', 'A1'], ['A2', 'A2'], ['A3', 'A3']]))}</div>
   <label class="st-chk"><input type="checkbox" data-k="autoLegend" ${c.autoLegend ? 'checked' : ''}> Add new symbols to the project legend automatically</label>
   <label class="st-chk"><input type="checkbox" data-k="signalArrows" ${c.signalArrows ? 'checked' : ''}> Note signal lines without a direction arrow</label>
+  <label class="st-chk"><input type="checkbox" data-k="smartLines" ${c.smartLines !== false ? 'checked' : ''}> Pick the line type from what a new line joins (process connection to an instrument, software link between control-system functions)</label>
   <h3>Code libraries (editable, project-specific)</h3>
   ${['fluid', 'cls', 'ins'].map(lib => `<details class="st-more"><summary>${({fluid:'Fluid / service codes', cls:'Material classes', ins:'Insulation and tracing codes'})[lib]} (${c.codes[lib].length})</summary><table class="tbl st-codes"><tbody>${c.codes[lib].map((r, i) => `<tr><td><input data-code="${lib}:${i}:0" value="${esc(r[0])}" class="mono" style="width:5.5em" aria-label="Code"></td><td><input data-code="${lib}:${i}:1" value="${esc(r[1])}" aria-label="Meaning"></td><td><button type="button" data-codedel="${lib}:${i}" aria-label="Delete code">×</button></td></tr>`).join('')}</tbody></table><button type="button" class="btn ghost sm" data-codeadd="${lib}">Add code</button></details>`).join('')}
   <p class="small">These codes are illustrative teaching examples, not universal codes. Interpret any line number with the project's own legend, line list and piping material specification.</p>`;

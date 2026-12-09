@@ -254,6 +254,8 @@ export const lineStyleSVG = (st, w = 140, h = 24) => {
   if (st.cross) for (let x = 24; x < x2 - 6; x += 24) s += `<path d="M${x-4} ${y-5} l8 10 M${x+4} ${y-5} l-8 10" stroke-width="1"/>`;
   if (st.ticks) for (let x = 20; x < x2 - 6; x += 20) s += `<path d="M${x} ${y-5} V${y+5}" stroke-width="1"/>`;
   if (st.circles) for (let x = 20; x < x2 - 6; x += 22) s += `<circle cx="${x}" cy="${y}" r="2.8" style="fill:var(--paper,#fff)" stroke-width="1"/>`;
+  if (st.slash) for (let x = 24; x < x2 - 10; x += 26) s += `<path d="M${x - 4} ${y + 5} L${x} ${y - 5} M${x + 2} ${y + 5} L${x + 6} ${y - 5}" stroke-width="1"/>`;
+  if (st.arrow) s += `<path d="M${x2} ${y} L${x2 - 8} ${y - 3.5} L${x2 - 8} ${y + 3.5} Z" fill="currentColor" stroke="none"/>`;
   if (st.text) s += `<text x="${w/2}" y="${y-5}" font-size="8" text-anchor="middle" fill="currentColor" stroke="none" font-family="IBM Plex Sans Condensed,Arial,sans-serif" font-weight="700">${st.text}</text>`;
   return `<svg class="sym" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" role="img" aria-label="${st.name}"><g fill="none" stroke="currentColor" stroke-linecap="butt">${s}</g></svg>`;
 };
